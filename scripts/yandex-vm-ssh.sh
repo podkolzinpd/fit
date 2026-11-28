@@ -18,10 +18,12 @@ cleanup() {
   # Read back even after an unknown create outcome. Never remove another job's rule.
   yc vpc security-group get "$group" --format json > "$scratch/group-final.json"
   if test "$?" = 0;then
-    mapfile -t ids < <(jq -r --arg tag "$tag" '.rules[] | select(.description==$tag) | .id' "$scratch/group-final.json")
-    for id in "${ids[@]}";do
-      yc vpc security-group update-rules "$group" --delete-rule-id "$id" --format json > /dev/null || failed=1
-    done
+    if ids=$(jq -r --arg tag "$tag" '.rules[] | select(.description==$tag) | .id' "$scratch/group-final.json");then
+      while IFS= read -r id;do
+        test -n "$id" || continue
+        yc vpc security-group update-rules "$group" --delete-rule-id "$id" --format json > /dev/null || failed=1
+      done <<< "$ids"
+    else failed=1;fi
   else failed=1;fi
   rm -f -- "$scratch/key" "$scratch/ssh.conf"
   if test "$failed" != 0;then echo 'Temporary SSH rule cleanup failed.' >&2;exit 1;fi
