@@ -16,5 +16,11 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
         if re.search(r'extension "'+ext+r'".*(?:not available|no installation)',content):codes.append('missing_extension:'+ext)
     for text,label in [('permission denied','permission_denied'),('must be owner','owner_required'),('has no installation script','extension_version'),('already exists','object_exists'),('unrecognized configuration parameter','server_parameter')]:
         if text in content:codes.append(label)
-    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:')}))
+    vocabulary=set('cannot drop schema because other objects depend on it extension collation type unsupported superuser only must be current grantor role grant not a member of function invalid input syntax relation constraint duplicate key violates already exists permission denied value sequence setting parameter reserved name is an owner database some under version control file could open stat no such directory or system catalog operator query timeout terminating connection administrator command configuration object alter create provider icu libc encoding locale zero length delimited identifier copy from stdin failed public references column trusted privileges required language'.split())
+    terms=[]
+    for line in content.splitlines():
+        if 'ERROR:' in line:
+            line=re.sub(r'"[^"\n]*"|\x27[^\x27\n]*\x27','',line.split('ERROR:',1)[1])
+            terms.append([word for word in re.findall('[a-z]+',line.lower()) if word in vocabulary])
+    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms}))
 PY
