@@ -54,6 +54,7 @@ jobs:
           yc config profile create hosted-fit
           yc config set endpoint api.cloud.yandex.net:443
           yc config set token "$YC_IAM_TOKEN"
+          yc config set folder-id b1gt7dfqg9sht9slnno5
           case "$HOSTED_PHASE" in
             hosted-vm-connectivity) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-inspect.sh ;;
             hosted-vm-backup) bash scripts/yandex-vm-native-backup.sh ;;
