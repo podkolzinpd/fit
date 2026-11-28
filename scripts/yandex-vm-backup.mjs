@@ -15,8 +15,9 @@ try{
  const directory=await stat('/backup');if(directory.uid!==0||(directory.mode&0o077)!==0)throw Error('backup_directory_rejected');
  storage=new S3Client({endpoint:'https://storage.yandexcloud.net',region:'ru-central1',maxAttempts:3,credentials:{accessKeyId:process.env.YANDEX_BACKUP_ACCESS_KEY_ID,secretAccessKey:process.env.YANDEX_BACKUP_SECRET_ACCESS_KEY}});
  const acl=await storage.send(new GetBucketAclCommand({Bucket:bucket}));
- const allowed=new Set([acl.Owner?.ID,'ajemjnvu3ue707cv01e2']);
- if(!acl.Owner?.ID||!acl.Grants?.length||acl.Grants.some(g=>g.Grantee?.Type!=='CanonicalUser'||!allowed.has(g.Grantee.ID)))throw Error('backup_acl_rejected');
+ // Object Storage may return an empty Owner.ID. Bind every actual grant to
+ // the exact dedicated backup principal instead of accepting arbitrary owners.
+ if(!acl.Grants?.length||acl.Grants.some(g=>g.Grantee?.Type!=='CanonicalUser'||g.Grantee.ID!=='ajemjnvu3ue707cv01e2'||!['READ','WRITE','READ_ACP','WRITE_ACP','FULL_CONTROL'].includes(g.Permission)))throw Error('backup_acl_rejected');
  try{await storage.send(new GetBucketPolicyCommand({Bucket:bucket}));throw Error('backup_policy_rejected');}catch(e){if(!['NoSuchBucketPolicy','NoSuchPolicy'].includes(e.name))throw e;}
  const config=buildDatabaseConnectionConfig('MIGRATION_DATABASE');
  const db=new Client({...config,connectionTimeoutMillis:10000,query_timeout:30000});

@@ -11,6 +11,8 @@ revision=$(cat /opt/fit/RUNNING_SHA)
 image="localhost/fit-api:$revision"
 case "$mode" in
  backup)
+  exec 9>/run/lock/fit-yc-release.lock
+  flock --timeout 900 9
   directory="/opt/fit/backup-attempts/$id"
   test ! -e "$directory"
   install -d -m 700 "$directory"
