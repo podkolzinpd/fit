@@ -16,7 +16,7 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
         if re.search(r'extension "'+ext+r'".*(?:not available|no installation)',content):codes.append('missing_extension:'+ext)
     for text,label in [('permission denied','permission_denied'),('must be owner','owner_required'),('has no installation script','extension_version'),('already exists','object_exists'),('unrecognized configuration parameter','server_parameter')]:
         if text in content:codes.append(label)
-    vocabulary=set('cannot drop schema because other objects depend on it extension collation type unsupported superuser only must be current grantor role grant not a member of function invalid input syntax relation constraint duplicate key violates already exists permission denied value sequence setting parameter reserved name is an owner database some under version control file could open stat no such directory or system catalog operator query timeout terminating connection administrator command configuration object alter create provider icu libc encoding locale zero length delimited identifier copy from stdin failed public references column trusted privileges required language'.split())
+    vocabulary=set('cannot drop schema because other objects depend on it extension collation type unsupported superuser only must be current grantor role grant not a member of function invalid input syntax relation constraint duplicate key violates already exists permission denied value sequence setting parameter reserved name is an owner database some under version control file could open stat no such directory or system catalog operator query timeout terminating connection administrator command configuration object alter create provider icu libc encoding locale zero length delimited identifier copy from stdin failed public references column trusted privileges required language change default'.split())
     terms=[]
     for line in content.splitlines():
         if 'ERROR:' in line:
@@ -37,6 +37,12 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/restore.list'))[-5:]:
     for line in p.read_text().splitlines():
         if ' ACL ' in line and 'FUNCTION pg_replication_origin_advance(' in line:
             matches.append({'namespace':line.split(' ACL ',1)[1].split(' FUNCTION ',1)[0],'skipped':line.startswith(';')})
+    defaults=[]
+    for line in p.read_text().splitlines():
+        if ' DEFAULT ACL ' in line:
+            role=line.rsplit(' ',1)[-1]
+            defaults.append({'role':role if role in ['fit_owner','mdb_admin','postgres','mdb_monitor','mdb_replication','pg_database_owner'] else 'other_role','skipped':line.startswith(';')})
+    print(json.dumps({'event':'provider_default_acl_toc','attempt':p.parent.name,'entries':defaults}))
     print(json.dumps({'event':'provider_catalog_acl_toc','attempt':p.parent.name,'entries':matches}))
 PY
 ssh -F "${FIT_YC_SSH_CONFIG:?}" fit-yc 'revision=$(cat /opt/fit/RUNNING_SHA); sudo podman run -i --rm --read-only --network host --env-file /opt/fit/secrets/copy-owner.env "localhost/fit-api:$revision" node --input-type=module' <<'JS'
