@@ -28,3 +28,10 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
     commandKinds=[m.group(1) for m in re.finditer(r'Command was: (CREATE|ALTER|DROP|GRANT|REVOKE|SET|COPY|SELECT)\b',content)]
     print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms,'parameterNames':parameters,'commandKinds':commandKinds}))
 PY
+ssh -F "${FIT_YC_SSH_CONFIG:?}" fit-yc 'revision=$(cat /opt/fit/RUNNING_SHA); sudo podman run --rm --read-only --network host --env-file /opt/fit/secrets/copy-owner.env "localhost/fit-api:$revision" node --input-type=module' <<'JS'
+import {buildDatabaseConnectionConfig} from '/app/dist/db/connection-config.js';
+import {createRequire} from 'node:module';
+const {Client}=createRequire('/app/package.json')('pg');
+const db=new Client({...buildDatabaseConnectionConfig('MIGRATION_DATABASE'),connectionTimeoutMillis:10000,query_timeout:10000});
+try{await db.connect();console.log(JSON.stringify({event:'database_owner_capabilities',rows:(await db.query('select rolcreatedb,rolcreaterole,rolsuper from pg_roles where rolname=current_user')).rows}));}catch(e){console.log(JSON.stringify({event:'database_metadata_failed',code:/^[A-Z0-9]{5}$/.test(e.code??'')?e.code:'unknown'}));process.exitCode=1;}finally{await db.end();}
+JS
