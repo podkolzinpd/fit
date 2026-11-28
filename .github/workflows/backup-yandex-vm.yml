@@ -1,0 +1,14 @@
+name: Backup and restore-check Yandex production
+on:
+  schedule:
+    - cron: '35 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  backup:
+    uses: ./.github/workflows/yandex-vm-operation.yml
+    with:
+      mode: backup
+    secrets: inherit

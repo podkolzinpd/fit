@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeFile } from 'node:fs/promises'
 
-const expectedAddress = '87.242.117.210'
+const expectedAddress = '89.169.148.38'
 const hosts = ['fit-training.ru', 'www.fit-training.ru', 'api.fit-training.ru']
 
 // No response bodies, cookies, arbitrary URLs or transport error messages are

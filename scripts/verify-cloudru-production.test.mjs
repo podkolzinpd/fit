@@ -5,7 +5,7 @@ import { probeProduction, verifyCloudruProduction } from './verify-cloudru-produ
 
 const release = 'a'.repeat(40)
 const healthy = {
-  resolveHost: async () => [{ address: '87.242.117.210' }],
+  resolveHost: async () => [{ address: '89.169.148.38' }],
   probe: async (_host, path) => ({ status: path.endsWith('/v1/clients') ? 401 : 200,
     certificateValidDays: 60, ...(path.endsWith('/health') ? { release } : {}) }),
 }

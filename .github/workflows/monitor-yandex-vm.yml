@@ -1,0 +1,104 @@
+name: Fit Yandex monitoring and Telegram alerts
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      install_host:
+        description: Install minute monitoring on the production Yandex VM
+        type: boolean
+        default: false
+      test_delivery:
+        description: Send one explicit Telegram connection test
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  public:
+    if: vars.FIT_YC_MONITOR_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: fit-public-monitor
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .fit-monitor-state
+          key: fit-monitor-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fit-monitor-public-v1-
+      - name: Check public endpoints and report only state transitions
+        env:
+          FIT_ALERT_TELEGRAM_BOT_TOKEN: ${{ secrets.FIT_ALERT_TELEGRAM_BOT_TOKEN }}
+          FIT_ALERT_TELEGRAM_CHAT_ID: ${{ secrets.FIT_ALERT_TELEGRAM_CHAT_ID }}
+          TEST_DELIVERY: ${{ inputs.test_delivery }}
+        run: |
+          set -euo pipefail
+          test -n "$FIT_ALERT_TELEGRAM_BOT_TOKEN"
+          test -n "$FIT_ALERT_TELEGRAM_CHAT_ID"
+          args=()
+          if test "$TEST_DELIVERY" = true; then args+=(--test-delivery); fi
+          python3 infra/monitoring/monitor.py --mode public --state .fit-monitor-state/state.json "${args[@]}"
+      - uses: actions/cache/save@v4
+        if: success() && inputs.test_delivery != true
+        with:
+          path: .fit-monitor-state
+          key: fit-monitor-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+  install:
+    if: github.event_name == 'workflow_dispatch' && inputs.install_host
+    uses: ./.github/workflows/yandex-vm-operation.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      mode: install-monitor
+    secrets: inherit
+  host-export:
+    if: vars.FIT_YC_MONITOR_ENABLED == 'true' && !inputs.install_host && !inputs.test_delivery
+    uses: ./.github/workflows/yandex-vm-operation.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      mode: export-monitor
+    secrets: inherit
+  host-notify:
+    needs: host-export
+    if: always() && vars.FIT_YC_MONITOR_ENABLED == 'true' && !inputs.install_host && !inputs.test_delivery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: fit-host-monitor-notify
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .fit-host-alert-state
+          key: fit-host-alert-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fit-host-alert-v1-
+      - name: Deliver VM incidents from external network only
+        env:
+          SNAPSHOT: ${{ needs.host-export.outputs.snapshot }}
+          FIT_ALERT_TELEGRAM_BOT_TOKEN: ${{ secrets.FIT_ALERT_TELEGRAM_BOT_TOKEN }}
+          FIT_ALERT_TELEGRAM_CHAT_ID: ${{ secrets.FIT_ALERT_TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PYTHON'
+          import os, pathlib
+          pathlib.Path('host-snapshot.json').write_text(os.environ.get('SNAPSHOT') or '{}')
+          PYTHON
+          python3 infra/monitoring/monitor.py --mode relay --state .fit-host-alert-state/state.json --snapshot host-snapshot.json
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .fit-host-alert-state
+          key: fit-host-alert-v1-${{ github.run_id }}-${{ github.run_attempt }}
