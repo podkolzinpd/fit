@@ -32,6 +32,12 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
         if 'ERROR:' in line:parameters.extend(re.findall(r'parameter "([a-z_][a-z0-9_.]{0,63})"',line))
     commandKinds=[m.group(1) for m in re.finditer(r'Command was: (CREATE|ALTER|DROP|GRANT|REVOKE|SET|COPY|SELECT)\b',content)]
     print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms,'parameterNames':parameters,'commandKinds':commandKinds,'functionNames':functionNames,'grantFunctions':re.findall(r'ON FUNCTION ([a-z_][a-z0-9_.]{0,100})\(',content)}))
+for p in sorted(Path('/opt/fit/backup-attempts').glob('*/restore.list'))[-5:]:
+    matches=[]
+    for line in p.read_text().splitlines():
+        if ' ACL ' in line and 'FUNCTION pg_replication_origin_advance(' in line:
+            matches.append({'namespace':line.split(' ACL ',1)[1].split(' FUNCTION ',1)[0],'skipped':line.startswith(';')})
+    print(json.dumps({'event':'provider_catalog_acl_toc','attempt':p.parent.name,'entries':matches}))
 PY
 ssh -F "${FIT_YC_SSH_CONFIG:?}" fit-yc 'revision=$(cat /opt/fit/RUNNING_SHA); sudo podman run -i --rm --read-only --network host --env-file /opt/fit/secrets/copy-owner.env "localhost/fit-api:$revision" node --input-type=module' <<'JS'
 import {buildDatabaseConnectionConfig} from '/app/dist/db/connection-config.js';
