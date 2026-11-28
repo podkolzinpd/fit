@@ -235,3 +235,43 @@ ns2.yandexcloud.net. Оба Yandex authority и три канонических 
 Это подтверждает делегацию DNS в Yandex Cloud, но не завершение authenticated
 пользовательской приёмки, переноса GitHub runner или всего вывода Cloud.ru.
 Source proxy/rollback resources не отключались этой read-only проверкой.
+
+## Итерация 8 — 29.11.2026 — Codex / OpenAI — прежний GitHub-hosted маршрут
+
+Владелец указал проверить прежний Yandex выпуск вместо обязательной регистрации
+нового self-hosted runner. Проверка workflow подтвердила: deploy-yandex-stage,
+deploy-yandex-frontend и prepare-yandex-frontend используют ubuntu-24.04,
+то есть временные GitHub-hosted машины. Private migration runner в Terraform —
+serverless SQL container, не GitHub Actions runner. Исторический выпуск
+использовал scripts/yandex-github-oidc.sh и serviceaccountajed7vfl6dnd1k2h6gt8.
+Старый deploy folderb1goqho12tlk9dibc3f3 недоступен текущему yc-пользователю;
+существование иных VM в нём не утверждается. В целевом каталоге найдены прежние
+fit-chat-media и fit-chat-media-migration serviceaccounts, OIDC federations нет.
+
+Вывод о GitHub admin как обязательном блокере всей миграции был неверен:
+403 относится к управлению self-hosted registrations, а GitHub-hosted Actions
+уже доступны с существующими правами. Выбран прежний GitHub-hosted механизм;
+это не изменение VM/DB архитектуры приложения. При этом старые serverless
+deploy jobs нельзя направлять на VM одной заменой folder ID.
+
+Безопасный hosted-yc-preflight46194876201 реально выполнился на GitHub,
+без запуска copy job на Cloud.ru. Старый OIDC exchange вернул401 из рабочей
+ветки. Это не доказывает отказ старой авторизации дляmain; причина401 полностью
+не установлена. Live GitHub subject использует immutable owner/repository IDs.
+
+В точном target folder созданы federationaje25gp11v4tmov7i8cg
+fit-github-production и SAaje5pmd1qh3mjtdi2lav fit-github-deploy. У SA пока
+толькоresource-manager.viewer для чтения метаданных каталога, без VM/network/
+DB/storage/secrets write прав. Доверие ограничено точным GitHub issuer,
+audiencehttps://github.com/podkolzinpd и immutable subject репозитория.
+FIT_YC_DEPLOY_SA_ID добавлен отдельно: legacyYC_DEPLOY_SA_ID/folder не менялись.
+Проверка46195166673 прошла: GitHub-hosted OIDC exchange и GET точного
+folderb1gt7dfqg9sht9slnno5 вернули200. Никакие production service/config/data
+не изменялись. Временная federated credential для рабочей ветки после проверки
+удаляется; постоянное доверие остаётся толькоrefs/heads/main.
+
+Следующий шаг: адаптировать VM release/backup/monitor jobs для hosted-маршрута,
+подготовить минимальные cloud права и безопасный транспорт до VM, проверить
+выпуск/откат и лишь затем отключать Cloud.ru. Registration token нового
+self-hosted runner для выбранного пути не нужен. Реальный deployment в новом
+маршруте ещё не выполнен; main/workloads/production release прежние.
