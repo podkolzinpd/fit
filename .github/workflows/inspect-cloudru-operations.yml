@@ -5,7 +5,7 @@ on:
       phase:
         type: choice
         default: inventory
-        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight]
+        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight, hosted-vm-connectivity]
 permissions:
   contents: read
 concurrency:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   hosted-preflight:
-    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && inputs.phase == 'hosted-yc-preflight'
+    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && startsWith(inputs.phase, 'hosted-')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,8 +37,23 @@ jobs:
             https://resource-manager.api.cloud.yandex.net/resource-manager/v1/folders/b1gt7dfqg9sht9slnno5)
           printf 'target_folder_read_http=%s\n' "$status"
           test "$status" = 200
+      - name: Install official cloud CLI for temporary per-job SSH access
+        if: inputs.phase == 'hosted-vm-connectivity'
+        run: |
+          curl --fail --silent --show-error --location https://storage.yandexcloud.net/yandexcloud-yc/install.sh --output "$RUNNER_TEMP/install-yc.sh"
+          bash "$RUNNER_TEMP/install-yc.sh" -i "$RUNNER_TEMP/yandex-cloud" -n
+          echo "$RUNNER_TEMP/yandex-cloud/bin" >> "$GITHUB_PATH"
+      - name: Inspect only the production VM and remove temporary network access
+        if: inputs.phase == 'hosted-vm-connectivity'
+        env:
+          FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
+        run: |
+          yc config profile create hosted-fit
+          yc config set endpoint api.cloud.yandex.net:443
+          yc config set token "$YC_IAM_TOKEN"
+          bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-inspect.sh
   copy:
-    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && inputs.phase != 'hosted-yc-preflight'
+    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && !startsWith(inputs.phase, 'hosted-')
     runs-on: [self-hosted, cloudru-stage]
     timeout-minutes: 40
     steps:
