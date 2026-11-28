@@ -1,8 +1,12 @@
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
+import {buildDatabaseConnectionConfig} from '/app/dist/db/connection-config.js';
+import {restoreDatabase} from './yandex-vm-restore-policy.mjs';
 import {databaseManifest} from './yandex-vm-db-manifest.mjs';
 const {Client}=createRequire('/app/package.json')('pg');
-const db=new Client({host:'127.0.0.1',port:5432,user:'fit_owner',database:'fit_restore',connectionTimeoutMillis:10000,query_timeout:30000});
+const config=buildDatabaseConnectionConfig('MIGRATION_DATABASE');
+if(config.host!=='rc1a-ps1pjrrchshmr1nd.mdb.yandexcloud.net'||config.user!=='fit_owner'||process.env.MIGRATION_DATABASE_SSL_MODE!=='verify-full')throw Error('restore_target_rejected');
+const db=new Client({...config,database:restoreDatabase(process.env.BACKUP_ATTEMPT),connectionTimeoutMillis:10000,query_timeout:30000});
 try{
  const expected=JSON.parse(await readFile('/backup/manifest.json','utf8'));
  await db.connect();await db.query('begin isolation level repeatable read read only');

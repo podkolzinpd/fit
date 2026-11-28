@@ -54,7 +54,7 @@ rollback(){
 trap rollback ERR
 trap 'rollback 130' INT
 trap 'rollback 143' TERM
-trap cleanup EXIT
+trap 'cleanup; touch "$incoming/FINISHED"' EXIT
 current_main(){ curl -fsS --max-time 15 https://api.github.com/repos/podkolzinpd/fit/commits/main | jq -er '.sha'; }
 test "$(current_main)" = "$sha"
 # Bound the owner environment without exposing its contents.

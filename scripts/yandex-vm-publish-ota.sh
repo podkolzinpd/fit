@@ -19,6 +19,7 @@ test "$(curl -fsS --max-time 5 -H Metadata-Flavor:Google http://169.254.169.254/
 exec 9>/run/lock/fit-yc-release.lock
 flock --timeout 900 9
 directory=$1;sha=$2;native=$3
+trap 'touch "$directory/FINISHED"' EXIT
 test "$(cat /opt/fit/RUNNING_SHA)" = "$sha"
 test "$(curl -fsS --max-time 15 https://api.github.com/repos/podkolzinpd/fit/commits/main | jq -er '.sha')" = "$sha"
 mkdir "$directory/source"

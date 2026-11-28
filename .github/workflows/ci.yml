@@ -43,7 +43,9 @@ jobs:
       - run: npm run infra:policy:test
       - run: npm run frontend:hosting:test
       - name: Verify temporary Yandex deployment access cleanup
-        run: node --test scripts/yandex-vm-ssh.test.mjs scripts/yandex-vm-backup-policy.test.mjs
+        run: |
+          node --test scripts/yandex-vm-ssh.test.mjs scripts/yandex-vm-backup-policy.test.mjs scripts/yandex-vm-native-backup.test.mjs
+          python3 scripts/yandex-vm-retention.test.py
       - run: node --test scripts/prepare-fit-lime-fonts.test.mjs
       - run: node --test scripts/prepare-official-ci-tools.test.mjs
 

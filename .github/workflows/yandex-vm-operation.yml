@@ -42,14 +42,18 @@ jobs:
         env:
           OPERATION: ${{ inputs.mode }}
           FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
-          FIT_YC_BACKUP_CONFIG_JSON: ${{ secrets.FIT_YC_BACKUP_CONFIG_JSON }}
-          FIT_BACKUP_ENCRYPTION_KEY: ${{ secrets.CLOUDRU_BACKUP_ENCRYPTION_KEY }}
+          FIT_YC_BACKUP_CONFIG_JSON: ${{ inputs.mode == 'backup' && secrets.FIT_YC_BACKUP_CONFIG_JSON || '' }}
+          FIT_BACKUP_ENCRYPTION_KEY: ${{ inputs.mode == 'backup' && secrets.CLOUDRU_BACKUP_ENCRYPTION_KEY || '' }}
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = podkolzinpd/fit
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
-          case "$OPERATION" in backup|install-monitor|export-monitor) ;; *) exit 2;; esac
-          bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh "$OPERATION" | tee "$RUNNER_TEMP/operation.log"
+          case "$OPERATION" in backup|install-monitor|export-monitor|maintain-disk) ;; *) exit 2;; esac
+          if test "$OPERATION" = backup;then
+            bash scripts/yandex-vm-native-backup.sh | tee "$RUNNER_TEMP/operation.log"
+          else
+            bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh "$OPERATION" | tee "$RUNNER_TEMP/operation.log"
+          fi
           if test "$OPERATION" = export-monitor;then
             python3 - "$RUNNER_TEMP/operation.log" >> "$GITHUB_OUTPUT" <<'PY'
           import json,sys
