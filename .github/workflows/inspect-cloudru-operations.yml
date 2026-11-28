@@ -56,7 +56,7 @@ jobs:
           yc config set token "$YC_IAM_TOKEN"
           case "$HOSTED_PHASE" in
             hosted-vm-connectivity) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-inspect.sh ;;
-            hosted-vm-backup) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh backup ;;
+            hosted-vm-backup) bash scripts/yandex-vm-native-backup.sh ;;
             hosted-vm-install-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh install-monitor ;;
             hosted-vm-export-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh export-monitor ;;
             *) exit 2 ;;
