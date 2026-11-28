@@ -5,7 +5,7 @@ import { probeProduction, verifyCloudruProduction } from './verify-cloudru-produ
 
 const release = 'a'.repeat(40)
 const healthy = {
-  resolveHost: async () => [{ address: '87.242.117.210' }],
+  resolveHost: async () => [{ address: '89.169.148.38' }],
   probe: async (_host, path) => ({ status: path.endsWith('/v1/clients') ? 401 : 200,
     certificateValidDays: 60, ...(path.endsWith('/health') ? { release } : {}) }),
 }
@@ -25,7 +25,7 @@ test('a web SPA fallback returning HTTP 200 cannot masquerade as a working API p
 })
 
 test('detects stale or missing DNS even while HTTP appears healthy', async () => {
-  for (const resolveHost of [async () => [{ address: '158.160.171.31' }], async () => [],
+  for (const resolveHost of [async () => [{ address: '87.242.117.210' }], async () => [{ address: '158.160.171.31' }], async () => [],
     async () => [{ address: '87.242.117.210' }, { address: '158.160.171.31' }],
     async () => { throw new Error('private resolver failure') }]) {
     const result = await verifyCloudruProduction({ ...healthy, resolveHost })

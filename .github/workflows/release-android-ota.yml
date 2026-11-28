@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
   workflow_run:
-    workflows: [Prepare Cloud.ru frontend without public routing]
+    workflows: [Release Yandex VM production]
     types: [completed]
     branches: [main]
 
@@ -53,7 +53,7 @@ jobs:
           [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
           if test -n "$FRONTEND_RUN_ID"; then
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FRONTEND_RUN_ID")
-            test "$(jq -r .path <<<"$run")" = .github/workflows/prepare-cloudru-frontend.yml
+            test "$(jq -r .path <<<"$run")" = .github/workflows/release-yandex-vm.yml
             test "$(jq -r .head_sha <<<"$run")" = "$commit"
             test "$(jq -r .head_branch <<<"$run")" = main
             test "$(jq -r .conclusion <<<"$run")" = success
@@ -102,13 +102,13 @@ jobs:
           FIT_LIME_YS_GEO_MEDIUM_BASE64_PART2: ${{ secrets.FIT_LIME_YS_GEO_MEDIUM_BASE64_PART2 }}
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
           VITE_YANDEX_API_BASE_URL: https://api.fit-training.ru
-          VITE_SPEECHKIT_RELAY_URL: ${{ vars.CLOUDRU_SPEECHKIT_RELAY_URL || '' }}
+          VITE_SPEECHKIT_RELAY_URL: ${{ vars.FIT_YC_SPEECHKIT_RELAY_URL || '' }}
           VITE_YANDEX_OAUTH_CLIENT_ID: fdc7e12c472b475690fbb387d8698663
           VITE_YANDEX_APP_SESSION_ENABLED: 'true'
           VITE_YANDEX_MAIN_ROUTING_ENABLED: 'true'
           VITE_YANDEX_NATIVE_REGISTRATION_ENABLED: 'true'
           VITE_YANDEX_ONLY_AUTH_ENABLED: 'true'
-          VITE_ASSISTANT_PROGRAM_ENABLED: ${{ vars.CLOUDRU_AI_ENABLED == 'true' && 'true' || 'false' }}
+          VITE_ASSISTANT_PROGRAM_ENABLED: ${{ vars.FIT_YC_AI_ENABLED == 'true' && 'true' || 'false' }}
           VITE_MAINTENANCE_MODE: 'false'
           # Временная плашка «Fit снова работает, ИИ восстанавливаем». Снять: 'false'.
           VITE_SERVICE_NOTICE_ENABLED: 'true'
@@ -209,11 +209,15 @@ jobs:
 
   publish:
     needs: [source, build]
-    runs-on: [self-hosted, cloudru-stage]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     concurrency:
-      group: cloudru-stage-vm
+      group: fit-yandex-production-vm
       cancel-in-progress: false
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Require current main before installing artifacts
         env:
@@ -223,7 +227,6 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = podkolzinpd/fit
           test "$GITHUB_REF" = refs/heads/main
-          test "$(hostname)" = fit-stage-app
           current=$(curl --fail --silent --show-error --max-time 15 \
             --header "Authorization: Bearer $GH_TOKEN" \
             --header 'Accept: application/vnd.github+json' \
@@ -240,15 +243,25 @@ jobs:
         with:
           name: fit-android-ota-${{ needs.source.outputs.commit }}
           path: ota-release
+      - name: Install official cloud CLI
+        run: |
+          curl --fail --silent --show-error --location https://storage.yandexcloud.net/yandexcloud-yc/install.sh --output "$RUNNER_TEMP/install-yc.sh"
+          bash "$RUNNER_TEMP/install-yc.sh" -i "$RUNNER_TEMP/yandex-cloud" -n
+          echo "$RUNNER_TEMP/yandex-cloud/bin" >> "$GITHUB_PATH"
+      - name: Authenticate the production deployment identity
+        env:
+          YC_DEPLOY_SA_ID: ${{ vars.FIT_YC_DEPLOY_SA_ID }}
+          YC_FOLDER_ID: b1gt7dfqg9sht9slnno5
+          YC_OIDC_AUDIENCE: https://github.com/podkolzinpd
+        run: bash scripts/yandex-github-oidc.sh
       - name: Verify signatures, install immutable ZIP, activate Nginx and publish manifest last
         env:
           SOURCE_COMMIT: ${{ needs.source.outputs.commit }}
           NEW_NATIVE_APK: ${{ inputs.make_apk }}
+          FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
         run: |
           set -euo pipefail
-          extra=()
-          if test "$NEW_NATIVE_APK" = true; then extra+=(--new-native-apk); fi
-          sudo "$(command -v node)" scripts/publish-android-ota.mjs publish ota-release "$SOURCE_COMMIT" "${extra[@]}"
+          bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-publish-ota.sh
       - name: Verify public HTTPS manifest and signed archive readback
         env:
           SOURCE_COMMIT: ${{ needs.source.outputs.commit }}

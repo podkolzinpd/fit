@@ -1,5 +1,43 @@
 # Эксплуатация Fit V2
 
+## Переход на Yandex VM — 29.11.2026
+
+Актуальная площадка: VM `fhm0ju8244ctffsq4lvd`, folder `b1gt7dfqg9sht9slnno5`,
+IP `89.169.148.38`. Приложение/БД/media и DNS переведены; ниже сохранена история
+прежней эксплуатации. [Канонический план и результаты перехода](docs/design/YANDEX_CLOUD_FULL_COPY_20261128.md).
+
+Новый выпуск использует GitHub-hosted Ubuntu, прежний OIDC helper и отдельный
+`FIT_YC_DEPLOY_SA_ID`. Регистрация self-hosted runner не требуется. Доверие
+постоянной identity ограничено точным immutable subject репозитория и main.
+SA не получает доступ к данным БД или payload Lockbox: `resource-manager.viewer`
+и `vpc.securityGroups.admin` обслуживают metadata и временный transport.
+SSH использует прежний выделенный ключ целевой VM и закреплённый host key.
+Каждый job открывает TCP22 только своему публичному IPv4/32; удаляет только
+своё tagged правило при успехе, ошибке и неизвестном исходе создания.
+
+| Workflow | Назначение |
+| --- | --- |
+| `release-yandex-vm.yml` | Полный успешный CI текущего main, неизменённые feature flags, API image и frontend artifact; candidate/owner/RLS migration guard; promotion и rollback |
+| `backup-yandex-vm.yml` | Ежедневно05:35МСК: consistent PG snapshot, AES-GCM, dedicated private Yandex S3, download/decrypt и isolated PG17 restore с content digest всех таблиц/RLS/grants |
+| `monitor-yandex-vm.yml` | Прежние public probes и получатели alert; host metrics из новой VM; `FIT_YC_MONITOR_ENABLED` |
+| `yandex-vm-operation.yml` | Общий main-only hosted transport для backup и monitor install/export |
+
+Новые release/backup сериализуются также remote flock, чтобы ожидающий monitor
+не вытеснял release из единственного pending GitHub concurrency slot. Pending
+SQL применяет прежний transactional migration engine под непрерывным advisory
+lock, с отдельным verify-full backup до изменений. При отсутствии pending SQL
+новая release migration backup не создаётся. API/foreground не получают owner
+или backup credentials. Backup config хранится отдельно root0600 и передаётся
+только одноразовому backup container. Secret с историческим названием
+`CLOUDRU_BACKUP_ENCRYPTION_KEY` сохраняет provider-independent ключ AES-GCM,
+а не доступ к Cloud.ru. Новые backup объекты используют Yandex endpoint.
+
+После первой проверки новых workflows нужно отключить старые автоматические
+Cloud.ru jobs/host monitor. Старый private snapshot не является rollback после
+новых записей: возврат требует сохранения новых данных. Shutdown source возможен
+только после аудита оставшихся readers, архивов и DNS-cache grace period.
+Фактические remote runs и ещё не завершённые пункты — в каноническом плане.
+
 > С 17.11.2026 старые Supabase импорты, сверки истории, репетиции, write gate и
 > recovery-email из кода выведены. Прежние команды этих операций ниже —
 > исторические. Native push и восстановление сохраняются.

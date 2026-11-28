@@ -97,14 +97,15 @@ test('Nginx integration preserves existing API/body streaming/TLS and is idempot
 })
 
 test('release workflow keeps web feature flags, gates trusted main, and separates private signing from public artifacts', async () => {
-  const web = await readFile(new URL('../.github/workflows/prepare-cloudru-frontend.yml', import.meta.url), 'utf8')
+  const web = await readFile(new URL('../.github/workflows/release-yandex-vm.yml', import.meta.url), 'utf8')
   const ota = await readFile(new URL('../.github/workflows/release-android-ota.yml', import.meta.url), 'utf8')
   const envLines = content => content.split('\n').filter(line => /^          VITE_/.test(line) && !line.includes('VITE_YANDEX_API_BASE_URL')).sort()
   assert.deepEqual(envLines(ota), envLines(web))
-  for (const contract of ['Prepare Cloud.ru frontend without public routing', "github.event.workflow_run.conclusion == 'success'",
+  for (const contract of ['Release Yandex VM production', "github.event.workflow_run.conclusion == 'success'",
     'refs/heads/main', '.head_repository.full_name == $repo', '.path == ".github/workflows/ci.yml"',
     'FIT_ANDROID_OTA_AUTODEPLOY_ENABLED', 'FIT_ANDROID_OTA_PRIVATE_KEY', 'verify-android-apk-signature.mjs',
-    'testDebugUnitTest assembleRelease', 'publish-android-ota.mjs readback', 'group: cloudru-stage-vm']) assert.ok(ota.includes(contract), contract)
+    'testDebugUnitTest assembleRelease', 'publish-android-ota.mjs readback', 'group: fit-yandex-production-vm',
+    'bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-publish-ota.sh']) assert.ok(ota.includes(contract), contract)
   assert.match(ota, /path: ota-release\//)
   assert.match(ota, /trap 'rm -f "\$keyfile"' EXIT/)
   assert.ok(!ota.includes('path: dist/'))

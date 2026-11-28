@@ -1,0 +1,65 @@
+name: Operate Yandex VM
+on:
+  workflow_call:
+    inputs:
+      mode:
+        required: true
+        type: string
+    outputs:
+      snapshot:
+        value: ${{ jobs.operate.outputs.snapshot }}
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  operate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: fit-yandex-operation-${{ inputs.mode }}
+      cancel-in-progress: false
+    outputs:
+      snapshot: ${{ steps.operation.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install official cloud CLI
+        run: |
+          curl --fail --silent --show-error --location https://storage.yandexcloud.net/yandexcloud-yc/install.sh --output "$RUNNER_TEMP/install-yc.sh"
+          bash "$RUNNER_TEMP/install-yc.sh" -i "$RUNNER_TEMP/yandex-cloud" -n
+          echo "$RUNNER_TEMP/yandex-cloud/bin" >> "$GITHUB_PATH"
+      - name: Authenticate the production identity
+        env:
+          YC_DEPLOY_SA_ID: ${{ vars.FIT_YC_DEPLOY_SA_ID }}
+          YC_FOLDER_ID: b1gt7dfqg9sht9slnno5
+          YC_OIDC_AUDIENCE: https://github.com/podkolzinpd
+        run: bash scripts/yandex-github-oidc.sh
+      - name: Run the bounded operation and remove temporary SSH access
+        id: operation
+        env:
+          OPERATION: ${{ inputs.mode }}
+          FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
+          FIT_YC_BACKUP_CONFIG_JSON: ${{ secrets.FIT_YC_BACKUP_CONFIG_JSON }}
+          FIT_BACKUP_ENCRYPTION_KEY: ${{ secrets.CLOUDRU_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = podkolzinpd/fit
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          case "$OPERATION" in backup|install-monitor|export-monitor) ;; *) exit 2;; esac
+          bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh "$OPERATION" | tee "$RUNNER_TEMP/operation.log"
+          if test "$OPERATION" = export-monitor;then
+            python3 - "$RUNNER_TEMP/operation.log" >> "$GITHUB_OUTPUT" <<'PY'
+          import json,sys
+          from pathlib import Path
+          found=[]
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              try:x=json.loads(line)
+              except ValueError:continue
+              if set(x)=={'at','metrics','active'}:found.append(x)
+          assert len(found)==1
+          print('snapshot='+json.dumps(found[0],separators=(',',':')))
+          PY
+          fi

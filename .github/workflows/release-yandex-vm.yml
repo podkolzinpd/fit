@@ -1,0 +1,181 @@
+name: Release Yandex VM production
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful full CI run for current main
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fit-yandex-production-release
+  cancel-in-progress: false
+jobs:
+  source:
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.FIT_YC_VM_AUTODEPLOY_ENABLED == 'true' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+    steps:
+      - name: Verify successful CI for current main
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.ci_run_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = podkolzinpd/fit
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          commit=$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.path == ".github/workflows/ci.yml" and
+              .head_repository.full_name == $repo and .head_branch == "main" and
+              (.event == "push" or .event == "workflow_dispatch") and
+              .status == "completed" and .conclusion == "success") | .head_sha
+          ' <<<"$run")
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          test "$commit" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+  build:
+    needs: source
+    name: Build exact-main VM release
+    runs-on: ubuntu-24.04
+    environment: fit-frontend-candidate
+    timeout-minutes: 20
+    steps:
+      - name: Require trusted main dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = podkolzinpd/fit
+          [[ "${{ needs.source.outputs.commit }}" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build with reviewed public configuration and same-origin Cloud.ru API proxy
+        env:
+          FIT_LIME_FONTS_REQUIRED: 'true'
+          FIT_LIME_YS_GEO_REGULAR_BASE64_PART1: ${{ secrets.FIT_LIME_YS_GEO_REGULAR_BASE64_PART1 }}
+          FIT_LIME_YS_GEO_REGULAR_BASE64_PART2: ${{ secrets.FIT_LIME_YS_GEO_REGULAR_BASE64_PART2 }}
+          FIT_LIME_YS_GEO_MEDIUM_BASE64_PART1: ${{ secrets.FIT_LIME_YS_GEO_MEDIUM_BASE64_PART1 }}
+          FIT_LIME_YS_GEO_MEDIUM_BASE64_PART2: ${{ secrets.FIT_LIME_YS_GEO_MEDIUM_BASE64_PART2 }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+          VITE_YANDEX_API_BASE_URL: https://fit-training.ru/api
+          VITE_SPEECHKIT_RELAY_URL: ${{ vars.FIT_YC_SPEECHKIT_RELAY_URL || '' }}
+          VITE_YANDEX_OAUTH_CLIENT_ID: fdc7e12c472b475690fbb387d8698663
+          VITE_YANDEX_APP_SESSION_ENABLED: 'true'
+          VITE_YANDEX_MAIN_ROUTING_ENABLED: 'true'
+          VITE_YANDEX_NATIVE_REGISTRATION_ENABLED: 'true'
+          VITE_YANDEX_ONLY_AUTH_ENABLED: 'true'
+          VITE_ASSISTANT_PROGRAM_ENABLED: ${{ vars.FIT_YC_AI_ENABLED == 'true' && 'true' || 'false' }}
+          VITE_MAINTENANCE_MODE: 'false'
+          # Временная плашка «Fit снова работает, ИИ восстанавливаем». Снять: 'false'.
+          VITE_SERVICE_NOTICE_ENABLED: 'true'
+          VITE_CONTEST_WINNER_ENABLED: ${{ vars.VITE_CONTEST_WINNER_ENABLED || 'true' }}
+          VITE_CONTEST_WINNER_PILOT_USER_IDS: ${{ vars.VITE_CONTEST_WINNER_PILOT_USER_IDS || '092bfc1b-db7c-450d-9f60-aaf9ea4df975,50536f5c-e380-419e-8fa7-410a2c6b249c' }}
+          VITE_CLIENT_LIME_ENABLED: ${{ vars.VITE_CLIENT_LIME_ENABLED || 'false' }}
+          VITE_CLIENT_WORKOUT_REDESIGN_ENABLED: ${{ vars.VITE_CLIENT_WORKOUT_REDESIGN_ENABLED || 'false' }}
+          VITE_CLIENT_WORKOUT_ROLLOUT_MODE: ${{ vars.VITE_CLIENT_WORKOUT_ROLLOUT_MODE || 'pilot' }}
+          VITE_CLIENT_WORKOUT_REDESIGN_PILOT_USER_IDS: ${{ vars.VITE_CLIENT_WORKOUT_REDESIGN_PILOT_USER_IDS || '' }}
+          VITE_TRAINER_FINANCE_ENABLED: ${{ vars.VITE_TRAINER_FINANCE_ENABLED || 'true' }}
+          VITE_TRAINER_FINANCE_PILOT_USER_IDS: ${{ vars.VITE_TRAINER_FINANCE_PILOT_USER_IDS || '' }}
+          VITE_NUTRITION_ENABLED: ${{ vars.VITE_NUTRITION_ENABLED || 'false' }}
+          VITE_NUTRITION_NATIVE_COHORT: ${{ vars.VITE_NUTRITION_NATIVE_COHORT || 'false' }}
+          VITE_NUTRITION_PILOT_USER_IDS: ${{ vars.VITE_NUTRITION_PILOT_USER_IDS || '' }}
+          VITE_QUICK_WORKOUT_ENTRY_ENABLED: ${{ vars.VITE_QUICK_WORKOUT_ENTRY_ENABLED || 'false' }}
+          VITE_QUICK_WORKOUT_ENTRY_ROLLOUT_MODE: ${{ vars.VITE_QUICK_WORKOUT_ENTRY_ROLLOUT_MODE || 'pilot' }}
+          VITE_QUICK_WORKOUT_ENTRY_PILOT_USER_IDS: ${{ vars.VITE_QUICK_WORKOUT_ENTRY_PILOT_USER_IDS || '' }}
+          VITE_COACH_WORKOUT_ROLLOUT_MODE: ${{ vars.VITE_COACH_WORKOUT_ROLLOUT_MODE || 'pilot' }}
+          VITE_COACH_WORKOUT_REDESIGN_ENABLED: ${{ vars.VITE_COACH_WORKOUT_REDESIGN_ENABLED || 'false' }}
+          VITE_COACH_WORKOUT_REDESIGN_PILOT_USER_IDS: ${{ vars.VITE_COACH_WORKOUT_REDESIGN_PILOT_USER_IDS || '' }}
+          VITE_COACH_PLAN_INPUT_ENABLED: ${{ vars.VITE_COACH_PLAN_INPUT_ENABLED || 'false' }}
+          VITE_COACH_PLAN_INPUT_PILOT_USER_IDS: ${{ vars.VITE_COACH_PLAN_INPUT_PILOT_USER_IDS || '' }}
+          VITE_COACH_PLAN_LAYOUT_ENABLED: ${{ vars.VITE_COACH_PLAN_LAYOUT_ENABLED || 'false' }}
+          VITE_COACH_PLAN_LAYOUT_PILOT_USER_IDS: ${{ vars.VITE_COACH_PLAN_LAYOUT_PILOT_USER_IDS || '' }}
+          VITE_COACH_LIVE_DENSITY_ENABLED: ${{ vars.VITE_COACH_LIVE_DENSITY_ENABLED || 'false' }}
+          VITE_COACH_LIVE_DENSITY_PILOT_USER_IDS: ${{ vars.VITE_COACH_LIVE_DENSITY_PILOT_USER_IDS || '' }}
+          VITE_COACH_LIVE_V79_ENABLED: ${{ vars.VITE_COACH_LIVE_V79_ENABLED || 'false' }}
+          VITE_COACH_LIVE_V79_PILOT_USER_IDS: ${{ vars.VITE_COACH_LIVE_V79_PILOT_USER_IDS || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/check-production-api-routing.mjs --web
+          npm run build
+          test -s dist/index.html
+          grep -RqlF 'https://fit-training.ru/api' dist/assets
+          if grep -RqlF 'https://bbat47es6kspjb3dvfn2.containers.yandexcloud.net' dist/assets; then
+            echo 'Frontend still embeds the old API origin.' >&2
+            exit 1
+          fi
+          node scripts/frontend-release.mjs dist "${{ needs.source.outputs.commit }}" frontend-release.json
+      - name: Build and pack the API image and exact source
+        env:
+          RELEASE_SHA: ${{ needs.source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          mkdir release-artifacts
+          mv frontend-release.json release-artifacts/
+          git archive --format=tar "$RELEASE_SHA" | gzip > release-artifacts/source.tar.gz
+          docker build --pull --tag "localhost/fit-api:$RELEASE_SHA" services/api
+          docker save "localhost/fit-api:$RELEASE_SHA" | gzip > release-artifacts/api-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fit-yandex-vm-${{ needs.source.outputs.commit }}
+          path: release-artifacts/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    needs: [source, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: fit-yandex-production-vm
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-yandex-vm-${{ needs.source.outputs.commit }}
+          path: release-artifacts
+      - name: Install official cloud CLI
+        run: |
+          curl --fail --silent --show-error --location https://storage.yandexcloud.net/yandexcloud-yc/install.sh --output "$RUNNER_TEMP/install-yc.sh"
+          bash "$RUNNER_TEMP/install-yc.sh" -i "$RUNNER_TEMP/yandex-cloud" -n
+          echo "$RUNNER_TEMP/yandex-cloud/bin" >> "$GITHUB_PATH"
+      - name: Authenticate only the production GitHub identity
+        env:
+          YC_DEPLOY_SA_ID: ${{ vars.FIT_YC_DEPLOY_SA_ID }}
+          YC_FOLDER_ID: b1gt7dfqg9sht9slnno5
+          YC_OIDC_AUDIENCE: https://github.com/podkolzinpd
+        run: bash scripts/yandex-github-oidc.sh
+      - name: Verify candidate, promote API and frontend, preserve rollback
+        env:
+          RELEASE_SHA: ${{ needs.source.outputs.commit }}
+          FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
+        run: bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-release.sh
