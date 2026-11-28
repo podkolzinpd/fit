@@ -5,7 +5,7 @@ on:
       phase:
         type: choice
         default: inventory
-        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight, hosted-vm-connectivity, hosted-vm-backup, hosted-vm-install-monitor, hosted-vm-export-monitor, hosted-vm-maintain]
+        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight, hosted-vm-connectivity, hosted-vm-backup, hosted-vm-install-monitor, hosted-vm-export-monitor, hosted-vm-maintain, hosted-vm-archive-backups]
 permissions:
   contents: read
 concurrency:
@@ -49,6 +49,9 @@ jobs:
           FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
           FIT_YC_BACKUP_CONFIG_JSON: ${{ secrets.FIT_YC_BACKUP_CONFIG_JSON }}
           FIT_BACKUP_ENCRYPTION_KEY: ${{ secrets.CLOUDRU_BACKUP_ENCRYPTION_KEY }}
+          CLOUDRU_BACKUP_KEY_ID: ${{ secrets.CLOUDRU_BACKUP_KEY_ID }}
+          CLOUDRU_BACKUP_KEY_SECRET: ${{ secrets.CLOUDRU_BACKUP_KEY_SECRET }}
+          CLOUDRU_BACKUP_ACCOUNT_ID: ${{ vars.CLOUDRU_BACKUP_ACCOUNT_ID }}
           HOSTED_PHASE: ${{ inputs.phase }}
         run: |
           yc config profile create hosted-fit
@@ -59,6 +62,7 @@ jobs:
             hosted-vm-connectivity) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-inspect.sh ;;
             hosted-vm-backup) bash scripts/yandex-vm-native-backup.sh ;;
             hosted-vm-install-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh install-monitor ;;
+            hosted-vm-archive-backups) bash scripts/yandex-vm-ssh.sh bash scripts/fit-yc-archive-backups.sh ;;
             hosted-vm-maintain) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh maintain-disk ;;
             hosted-vm-export-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh export-monitor ;;
             *) exit 2 ;;
