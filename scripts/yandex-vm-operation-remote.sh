@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 test "$(id -u)" = 0
 test "$(curl -fsS --max-time 5 -H Metadata-Flavor:Google http://169.254.169.254/computeMetadata/v1/instance/id)" = fhm0ju8244ctffsq4lvd
 test -e /opt/fit-copy/PRODUCTION_ACTIVE
@@ -23,7 +24,7 @@ case "$mode" in
   directory="/opt/fit/backup-attempts/$id"
   test ! -e "$directory"
   install -d -m 700 "$directory"
-  cleanup(){ rm -f -- "$directory/original.dump" "$directory/readback.dump"; }
+  cleanup(){ rm -f -- "$directory/original.dump" "$directory/readback.dump" "$directory/restore.sql" "$directory/validate.sql"; }
   trap cleanup EXIT
   podman run --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
     --env-file /opt/fit/secrets/copy-owner.env --env-file /opt/fit/secrets/yandex-backup.env --env BACKUP_ATTEMPT="$id" \
@@ -31,6 +32,18 @@ case "$mode" in
   podman run --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
     --env-file /opt/fit/secrets/copy-owner.env --env BACKUP_ATTEMPT="$id" \
     -v "$directory:/backup" -v "$root/scripts:/ops:ro" "$image" node /ops/yandex-vm-native-restore.mjs
+  podman cp fit-api-stage:/app/certs/yandex-cloud-ca.pem "$directory/ca.pem"
+  client_image='public.ecr.aws/docker/library/postgres:17@sha256:3cec7eb015ba8adb28139fa5c83b8489cdf0e666e53dfdf20f598ae0cc8739e3'
+  if ! podman run --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
+    --env-file /opt/fit/secrets/copy-owner.env -v "$directory:/backup:ro" --entrypoint sh "$client_image" -c '
+      export PGHOST="$MIGRATION_DATABASE_HOST" PGPORT=6432 PGUSER=fit_owner PGPASSWORD="$MIGRATION_DATABASE_PASSWORD" PGSSLMODE=verify-full PGSSLROOTCERT=/backup/ca.pem PGCONNECT_TIMEOUT=10
+      exec psql --no-psqlrc --dbname=fit_restore_46200779354_1 --set=ON_ERROR_STOP=1 --quiet --tuples-only --no-align --file=/backup/validate.sql
+    ' > "$directory/private-restore-output.txt" 2> "$directory/private-restore-error.txt";then
+    chmod 600 "$directory/private-restore-error.txt" "$directory/private-restore-output.txt"
+    echo 'yandex_native_restore_sql_failed=true';exit 1
+  fi
+  grep -qx 'yandex_native_full_restore_rolled_back' "$directory/private-restore-output.txt"
+  touch "$directory/RESTORE_ROLLED_BACK"
   podman run --rm --read-only --user 0 --network host --memory=256m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
     --env-file /opt/fit/secrets/copy-owner.env --env BACKUP_ATTEMPT="$id" \
     -v "$directory:/backup:ro" -v "$root/scripts:/ops:ro" "$image" node /ops/yandex-vm-restore-verify.mjs

@@ -69,7 +69,8 @@ def main():
     images = []
     for name in subprocess.check_output(['podman', 'images', '--format', '{{.Repository}}:{{.Tag}}'], text=True).splitlines():
         if IMAGE.fullmatch(name):
-            created = subprocess.check_output(['podman', 'image', 'inspect', name, '--format', '{{.Created}}'], text=True).strip()
+            details = json.loads(subprocess.check_output(['podman', 'image', 'inspect', name], text=True))
+            created = details[0]['Created']
             images.append((name, datetime.datetime.fromisoformat(created.replace('Z', '+00:00')).timestamp()))
     removals = stale_images(images, protected_images, now)
     for path in plans:

@@ -351,3 +351,51 @@ retention3/3 PASS. Remote native restore и новый CI ещё не завер
 включение новых flags/отключение старых jobs, перенос historical archives,
 source retirement и DNS-cache grace (старую NS-зону сохранять до03.12~01:00МСК).
 Дальше: закончить remote acceptance и follow-up PR, затем source shutdown.
+
+
+### Итерация 11 — 29.11.2026 — Codex / OpenAI
+
+Задача: закончить actual restore/maintenance после merge2138.
+Расхождения: API delete временной БД отклонён deletion_protection=ON; защиту
+не отключали и не обходили. Native dump содержит provider-owned grants на
+pg_catalog.pg_replication_origin_advance, public.pg_stat_statements_reset и
+DEFAULT PRIVILEGES postgres, которыми fit_owner не вправе управлять.
+
+Решение YC-NATIVE-RESTORE-01/v2 заменяет create/delete части итерации10:
+уже созданная служебная fit_restore_46200779354_1 сохраняется пустой между
+runs. Восстановление и full-content/constraint/RLS/grant проверка проходят
+в одной транзакции psql ON_ERROR_STOP; затем ROLLBACK. Ошибка закрывает
+соединение с rollback. Отдельное соединение проверяет ноль пользовательских
+таблиц. Рабочая fit никогда не target; fit_api имеет permissions только fit.
+Исходный encrypted dump не изменён; TOC исключает только provider-installed
+extensions, их известные ACL, системные pg_catalog function ACL и postgres
+DEFAULT ACL. Application schema/data/ACL/default privileges сохранены.
+Native defaults провайдера не переопределяются непривилегированным owner.
+
+managed-postgresql.editor на кластере отозван, read-back подтвердил только
+managed-postgresql.viewer. Folder metadata и temporary SSH roles прежние.
+Временная OIDC identity operator branch пока нужна для оставшихся проверок.
+
+Проверка:46202466598 SUCCESS, encrypted S3 upload/download/decryption,
+17133538bytes/SHA256 c6802056487abe33669fd907308b9e5294ad37e2b95cd9872095597fc0705350.
+Full restore113таблиц/134058строк, content digest
+059896a5fc43640ea83772b817c82e04a745b438da574abef84d11154bc6a10b,
+3RLS и grants, validationDatabaseEmpty=true. BACKUP_VERIFIED_AT обновлён
+29.11~02:38МСК только после доказанного rollback/read-back.
+
+46202412110 retention не начал удаление: Go time template Podman несовместим
+с ISO parser. Перешли на canonical image inspect JSON;46202546195 SUCCESS,
+0directories/0images,56.4GBfree; current/front readiness сохранены. Local
+native safety6/6, прежние transport/privacy/public12/12 и retention3/3 PASS.
+
+Мониторинг46200535842 install/public SUCCESS;46201070680 SUCCESS доказал
+host export: API/frontend/speech/background healthy, CPU5.2%, RAM77.1%free,
+disk85.7%free. Backup warning был закономерен до полного restore выше.
+FIT_YC_MONITOR_ENABLED=true, FIT_MONITOR_ENABLED=false; явный test delivery
+не запускался. FIT_YC_VM_AUTODEPLOY_ENABLED=true, mainCI46200467808 ещё идёт.
+
+Открыто: committed main backup workflow ещё содержит предыдущий restore
+контейнер — нужен follow-up merge; actual hosted release2138 ещё не выполнен.
+Source shutdown и historical archives не выполнены, DNS grace прежний.
+Дальше: CI/main release/read-back, follow-up PR и permanent backup/maintenance
+acceptance, затем отключение legacy jobs/source с сохранением данных.
