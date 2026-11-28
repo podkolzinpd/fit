@@ -6,7 +6,7 @@ export function restoreDatabase(attempt) {
 export function nativeRestoreList(list) {
  // These extensions are installed by the managed database API, just as in the
  // initial migration. Keep every other archive entry and every data row intact.
- return list.split('\n').map(line=>!line.startsWith(';')&&(/ EXTENSION - (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line)||/ COMMENT - EXTENSION (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line))?';'+line:line).join('\n');
+ return list.split('\n').map(line=>!line.startsWith(';')&&(/ EXTENSION - (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line)||/ COMMENT - EXTENSION (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line)||/ ACL pg_catalog FUNCTION /.test(line))?';'+line:line).join('\n');
 }
 
 export function nativeRestoreProof(expected) {
