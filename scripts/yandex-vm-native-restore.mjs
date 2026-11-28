@@ -7,7 +7,7 @@ try{
  const list=spawnSync('pg_restore',['--list','/backup/readback.dump'],{encoding:'utf8',maxBuffer:4*1024*1024});
  if(list.status!==0)throw Error('restore_list_failed');
  await writeFile('/backup/restore.list',nativeRestoreList(list.stdout),{mode:0o600});
- const result=spawnSync('pg_restore',['--single-transaction','--exit-on-error','--no-owner','--use-list=/backup/restore.list','/backup/readback.dump'],{env:{...process.env,PGHOST:process.env.MIGRATION_DATABASE_HOST,PGPORT:'6432',PGDATABASE:database,PGUSER:'fit_owner',PGPASSWORD:process.env.MIGRATION_DATABASE_PASSWORD,PGSSLMODE:'verify-full',PGSSLROOTCERT:'/app/certs/yandex-cloud-ca.pem',PGCONNECT_TIMEOUT:'10'},encoding:'utf8',timeout:300000,maxBuffer:4*1024*1024});
+ const result=spawnSync('pg_restore',['--dbname='+database,'--single-transaction','--exit-on-error','--no-owner','--use-list=/backup/restore.list','/backup/readback.dump'],{env:{...process.env,PGHOST:process.env.MIGRATION_DATABASE_HOST,PGPORT:'6432',PGDATABASE:database,PGUSER:'fit_owner',PGPASSWORD:process.env.MIGRATION_DATABASE_PASSWORD,PGSSLMODE:'verify-full',PGSSLROOTCERT:'/app/certs/yandex-cloud-ca.pem',PGCONNECT_TIMEOUT:'10'},encoding:'utf8',timeout:300000,maxBuffer:4*1024*1024});
  if(result.status!==0){await writeFile('/backup/private-restore-error.txt',result.stderr??'',{mode:0o600});throw Error('restore_sql_failed');}
  console.log(JSON.stringify({event:'yandex_native_restore_completed'}));
 }catch(e){console.log(JSON.stringify({event:'yandex_native_restore_failed',reason:/^restore_[a-z_]+$/.test(e.message??'')?e.message:'database'}));process.exitCode=1;}
