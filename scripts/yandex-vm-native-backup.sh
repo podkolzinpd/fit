@@ -17,7 +17,7 @@ cleanup(){
   state=$(databases) || { echo 'restore_database_cleanup_lookup_failed=true';exit 1; }
   if test "$(jq --arg db "$database" '[.[] | select(.name==$db)] | length' <<<"$state")" != 0;then
     jq -e --arg db "$database" --arg cluster "$cluster" '.[] | select(.name==$db and .cluster_id==$cluster and .owner=="fit_owner")' <<<"$state" >/dev/null || exit 1
-    yc managed-postgresql database delete "$database" --cluster-id "$cluster" --quiet >/dev/null || exit 1
+    yc managed-postgresql database delete "$database" --cluster-id "$cluster" >/dev/null || exit 1
   fi
   test "$(databases | jq --arg db "$database" '[.[] | select(.name==$db)] | length')" = 0 || exit 1
   echo 'temporary_restore_database_removed=true'
