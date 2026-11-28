@@ -22,5 +22,9 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
         if 'ERROR:' in line:
             line=re.sub(r'"[^"\n]*"|\x27[^\x27\n]*\x27','',line.split('ERROR:',1)[1])
             terms.append([word for word in re.findall('[a-z]+',line.lower()) if word in vocabulary])
-    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms}))
+    parameters=[]
+    for line in content.splitlines():
+        if 'ERROR:' in line:parameters.extend(re.findall(r'parameter "([a-z_][a-z0-9_.]{0,63})"',line))
+    commandKinds=[m.group(1) for m in re.finditer(r'Command was: (CREATE|ALTER|DROP|GRANT|REVOKE|SET|COPY|SELECT)\b',content)]
+    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms,'parameterNames':parameters,'commandKinds':commandKinds}))
 PY
