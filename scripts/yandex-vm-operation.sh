@@ -7,7 +7,7 @@ id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 directory="/opt/fit/operations/$id"
 ssh_config=${FIT_YC_SSH_CONFIG:?}
 ssh -F "$ssh_config" fit-yc "sudo install -d -m 755 '$directory'"
-tar -cf - scripts/yandex-vm-operation-remote.sh scripts/yandex-vm-backup.mjs scripts/yandex-vm-backup-policy.mjs scripts/yandex-vm-db-manifest.mjs scripts/yandex-vm-restore-verify.mjs scripts/yandex-vm-native-restore.mjs scripts/yandex-vm-restore-policy.mjs scripts/yandex-vm-retention.py infra/monitoring infra/cloudru/backup-restore.Dockerfile | ssh -F "$ssh_config" fit-yc "sudo tar -xf - -C '$directory'"
+tar -cf - scripts/yandex-vm-operation-remote.sh scripts/yandex-vm-backup.mjs scripts/yandex-vm-backup-policy.mjs scripts/yandex-vm-db-manifest.mjs scripts/yandex-vm-restore-verify.mjs scripts/yandex-vm-native-restore.mjs scripts/yandex-vm-restore-policy.mjs scripts/yandex-vm-retention.py infra/monitoring | ssh -F "$ssh_config" fit-yc "sudo tar -xf - -C '$directory'"
 if test "$mode" = backup;then
   python3 - <<'PY' | ssh -F "$ssh_config" fit-yc 'sudo python3 -c '\''import json,os,sys;from pathlib import Path;os.umask(0o077);x=json.load(sys.stdin);p=Path("/opt/fit/secrets/yandex-backup.env");assert not p.is_symlink();assert all("\n" not in v and "\r" not in v and v for v in x.values());p.write_text("".join(k+"="+v+"\n" for k,v in x.items()));p.chmod(0o600)'\'''
 import json,os,re
