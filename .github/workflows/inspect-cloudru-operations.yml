@@ -23,9 +23,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check the existing Yandex deployment identity without changing cloud resources
+      - name: Check the production Yandex deployment identity without changing cloud resources
         env:
-          YC_DEPLOY_SA_ID: ${{ vars.YC_DEPLOY_SA_ID }}
+          YC_DEPLOY_SA_ID: ${{ vars.FIT_YC_DEPLOY_SA_ID }}
           YC_OIDC_AUDIENCE: https://github.com/podkolzinpd
         run: bash scripts/yandex-github-oidc.sh
       - name: Check read access to the exact production folder
