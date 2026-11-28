@@ -49,8 +49,8 @@ jobs:
           FIT_YC_SSH_PRIVATE_KEY: ${{ secrets.FIT_YC_COPY_SSH_KEY }}
           FIT_YC_BACKUP_CONFIG_JSON: ${{ secrets.FIT_YC_BACKUP_CONFIG_JSON }}
           FIT_BACKUP_ENCRYPTION_KEY: ${{ secrets.CLOUDRU_BACKUP_ENCRYPTION_KEY }}
-          CLOUDRU_BACKUP_KEY_ID: ${{ secrets.CLOUDRU_BACKUP_KEY_ID }}
-          CLOUDRU_BACKUP_KEY_SECRET: ${{ secrets.CLOUDRU_BACKUP_KEY_SECRET }}
+          CLOUDRU_BACKUP_KEY_ID: ${{ inputs.phase == 'hosted-vm-archive-backups' && secrets.CLOUDRU_BACKUP_KEY_ID || '' }}
+          CLOUDRU_BACKUP_KEY_SECRET: ${{ inputs.phase == 'hosted-vm-archive-backups' && secrets.CLOUDRU_BACKUP_KEY_SECRET || '' }}
           CLOUDRU_BACKUP_ACCOUNT_ID: ${{ vars.CLOUDRU_BACKUP_ACCOUNT_ID }}
           HOSTED_PHASE: ${{ inputs.phase }}
         run: |
