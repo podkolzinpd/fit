@@ -5,7 +5,7 @@ on:
       phase:
         type: choice
         default: inventory
-        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight, hosted-vm-connectivity, hosted-vm-backup, hosted-vm-install-monitor, hosted-vm-export-monitor]
+        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight, hosted-vm-connectivity, hosted-vm-backup, hosted-vm-install-monitor, hosted-vm-export-monitor, hosted-vm-maintain]
 permissions:
   contents: read
 concurrency:
@@ -58,6 +58,7 @@ jobs:
             hosted-vm-connectivity) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-inspect.sh ;;
             hosted-vm-backup) bash scripts/yandex-vm-native-backup.sh ;;
             hosted-vm-install-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh install-monitor ;;
+            hosted-vm-maintain) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh maintain-disk ;;
             hosted-vm-export-monitor) bash scripts/yandex-vm-ssh.sh bash scripts/yandex-vm-operation.sh export-monitor ;;
             *) exit 2 ;;
           esac

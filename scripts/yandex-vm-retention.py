@@ -59,8 +59,12 @@ def main():
     protected_images = {'localhost/fit-api:' + sha for sha in protected}
     protected_images.update(subprocess.check_output(['podman', 'ps', '-a', '--format', '{{.Image}}'], text=True).splitlines())
     now = time.time()
+    frontend_candidates = Path('/opt/fit/frontend/candidates')
+    protected_frontends = {current_frontend.parent.name}
+    if frontend_candidates.exists():
+        protected_frontends.update(p.name for p in frontend_candidates.iterdir() if CANDIDATE.fullmatch(p.name) and p.name[:40] in protected)
     plans = []
-    for root, pattern, keep, receipt in [(incoming, ATTEMPT, set(), True), (Path('/opt/fit/ota-release'), ATTEMPT, set(), True), (Path('/opt/fit/releases'), SHA, protected, False), (Path('/opt/fit/frontend/candidates'), CANDIDATE, {current_frontend.parent.name}, False)]:
+    for root, pattern, keep, receipt in [(incoming, ATTEMPT, set(), True), (Path('/opt/fit/ota-release'), ATTEMPT, set(), True), (Path('/opt/fit/releases'), SHA, protected, False), (frontend_candidates, CANDIDATE, protected_frontends, False)]:
         plans.extend(stale_directories(root, pattern, keep, now, receipt))
     images = []
     for name in subprocess.check_output(['podman', 'images', '--format', '{{.Repository}}:{{.Tag}}'], text=True).splitlines():
