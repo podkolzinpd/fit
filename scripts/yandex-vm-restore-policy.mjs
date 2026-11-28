@@ -11,6 +11,7 @@ export function nativeRestoreList(list) {
   / EXTENSION - (pgaudit|pg_stat_statements|plpgsql)\s*$/,
   / COMMENT - EXTENSION (pgaudit|pg_stat_statements|plpgsql)\s*$/,
   / ACL pg_catalog FUNCTION /,
+  / DEFAULT ACL .* postgres$/,
   / ACL public FUNCTION (pg_stat_statements|pg_stat_statements_reset|pg_stat_statements_info|pgaudit_ddl_command_end|pgaudit_sql_drop)\(/,
   / ACL public TABLE pg_stat_statements(?:_info)? /,
  ];
