@@ -22,11 +22,16 @@ for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.t
         if 'ERROR:' in line:
             line=re.sub(r'"[^"\n]*"|\x27[^\x27\n]*\x27','',line.split('ERROR:',1)[1])
             terms.append([word for word in re.findall('[a-z]+',line.lower()) if word in vocabulary])
+    functionNames=[]
+    for line in content.splitlines():
+        if 'ERROR:' in line:
+            for name in re.findall(r'function ([a-z_][a-z0-9_]+)',line):
+                functionNames.append(name if name.startswith(('pg_stat_','pgaudit')) else 'application_function_redacted')
     parameters=[]
     for line in content.splitlines():
         if 'ERROR:' in line:parameters.extend(re.findall(r'parameter "([a-z_][a-z0-9_.]{0,63})"',line))
     commandKinds=[m.group(1) for m in re.finditer(r'Command was: (CREATE|ALTER|DROP|GRANT|REVOKE|SET|COPY|SELECT)\b',content)]
-    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms,'parameterNames':parameters,'commandKinds':commandKinds}))
+    print(json.dumps({'event':'private_restore_error_classification','attempt':p.parent.name,'codes':codes,'errors':content.count('ERROR:'),'reasonTerms':terms,'parameterNames':parameters,'commandKinds':commandKinds,'functionNames':functionNames}))
 PY
 ssh -F "${FIT_YC_SSH_CONFIG:?}" fit-yc 'revision=$(cat /opt/fit/RUNNING_SHA); sudo podman run -i --rm --read-only --network host --env-file /opt/fit/secrets/copy-owner.env "localhost/fit-api:$revision" node --input-type=module' <<'JS'
 import {buildDatabaseConnectionConfig} from '/app/dist/db/connection-config.js';
