@@ -7,6 +7,7 @@ test -e /opt/fit-copy/PRODUCTION_ACTIVE
 mode=${1:?};id=${2:?}
 [[ "$id" =~ ^[0-9]+-[0-9]+$ ]]
 root="/opt/fit/operations/$id"
+trap 'touch "$root/FINISHED"' EXIT
 revision=$(cat /opt/fit/RUNNING_SHA)
 [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
 image="localhost/fit-api:$revision"
@@ -24,7 +25,13 @@ case "$mode" in
   directory="/opt/fit/backup-attempts/$id"
   test ! -e "$directory"
   install -d -m 700 "$directory"
-  cleanup(){ rm -f -- "$directory/original.dump" "$directory/readback.dump" "$directory/restore.sql" "$directory/validate.sql"; }
+  restore_client="fit-yc-restore-check-$id"
+  podman container exists "$restore_client" && exit 1
+  cleanup(){
+    podman rm --force --ignore "$restore_client" >/dev/null
+    rm -f -- "$directory/original.dump" "$directory/readback.dump" "$directory/restore.sql" "$directory/validate.sql"
+    touch "$root/FINISHED"
+  }
   trap cleanup EXIT
   podman run --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
     --env-file /opt/fit/secrets/copy-owner.env --env-file /opt/fit/secrets/yandex-backup.env --env BACKUP_ATTEMPT="$id" \
@@ -34,7 +41,7 @@ case "$mode" in
     -v "$directory:/backup" -v "$root/scripts:/ops:ro" "$image" node /ops/yandex-vm-native-restore.mjs
   podman cp fit-api-stage:/app/certs/yandex-cloud-ca.pem "$directory/ca.pem"
   client_image='public.ecr.aws/docker/library/postgres:17@sha256:3cec7eb015ba8adb28139fa5c83b8489cdf0e666e53dfdf20f598ae0cc8739e3'
-  if ! podman run --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
+  if ! timeout --signal=TERM --kill-after=10s 300 podman run --name "$restore_client" --rm --read-only --user 0 --network host --memory=512m --cpus=0.5 --cap-drop=ALL --security-opt=no-new-privileges \
     --env-file /opt/fit/secrets/copy-owner.env -v "$directory:/backup:ro" --entrypoint sh "$client_image" -c '
       export PGHOST="$MIGRATION_DATABASE_HOST" PGPORT=6432 PGUSER=fit_owner PGPASSWORD="$MIGRATION_DATABASE_PASSWORD" PGSSLMODE=verify-full PGSSLROOTCERT=/backup/ca.pem PGCONNECT_TIMEOUT=10
       exec psql --no-psqlrc --dbname=fit_restore_46200779354_1 --set=ON_ERROR_STOP=1 --quiet --tuples-only --no-align --file=/backup/validate.sql

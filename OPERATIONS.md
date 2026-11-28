@@ -46,12 +46,14 @@ postgres сохраняют native defaults,
 Восстановление, SET CONSTRAINTS ALL IMMEDIATE, сверка всех таблиц/строк/digest и
 трёх RLS/grants проверок проходят в одной транзакции через native PG. В конце
 всегда ROLLBACK, при ошибке ON_ERROR_STOP закрывает соединение с rollback.
-Отдельное соединение затем подтверждает отсутствие пользовательских таблиц;
+PSQL ограничен пятью минутами; cleanup удаляет только свой именованный client
+container и plaintext scratch files. Отдельное соединение затем подтверждает
+отсутствие пользовательских таблиц;
 только после этого обновляется BACKUP_VERIFIED_AT. Служебная БД не получает
 доступ fit_api и не хранит восстановленные пользовательские данные между runs.
 
 Retention не затрагивает media, DB backups, secrets и опубликованные OTA:
-он удаляет лишь старые завершённые incoming/OTA build directories, исходники
+он удаляет лишь старые завершённые incoming/operations/OTA build directories, исходники
 release/frontend candidates и неиспользуемые API images.
 
 После первой проверки новых workflows нужно отключить старые автоматические

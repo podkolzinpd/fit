@@ -56,6 +56,14 @@ def main():
     current_frontend = Path('/opt/fit/frontend/current').resolve()
     assert current_frontend.parent.parent == Path('/opt/fit/frontend/candidates')
     assert CANDIDATE.fullmatch(current_frontend.parent.name)
+    active_attempt = current_frontend.parent.name[41:]
+    # Keep the history of the actually served frontend even after many failed
+    # newer candidates, so its previous API/frontend remain available to revert.
+    active_previous = incoming / active_attempt / 'previous-sha'
+    if active_previous.is_file() and not active_previous.is_symlink():
+        previous = active_previous.read_text().strip()
+        assert SHA.fullmatch(previous)
+        protected.add(previous)
     protected_images = {'localhost/fit-api:' + sha for sha in protected}
     protected_images.update(subprocess.check_output(['podman', 'ps', '-a', '--format', '{{.Image}}'], text=True).splitlines())
     now = time.time()
@@ -64,7 +72,7 @@ def main():
     if frontend_candidates.exists():
         protected_frontends.update(p.name for p in frontend_candidates.iterdir() if CANDIDATE.fullmatch(p.name) and p.name[:40] in protected)
     plans = []
-    for root, pattern, keep, receipt in [(incoming, ATTEMPT, set(), True), (Path('/opt/fit/ota-release'), ATTEMPT, set(), True), (Path('/opt/fit/releases'), SHA, protected, False), (frontend_candidates, CANDIDATE, protected_frontends, False)]:
+    for root, pattern, keep, receipt in [(incoming, ATTEMPT, {active_attempt}, True), (Path('/opt/fit/operations'), ATTEMPT, set(), True), (Path('/opt/fit/ota-release'), ATTEMPT, set(), True), (Path('/opt/fit/releases'), SHA, protected, False), (frontend_candidates, CANDIDATE, protected_frontends, False)]:
         plans.extend(stale_directories(root, pattern, keep, now, receipt))
     images = []
     for name in subprocess.check_output(['podman', 'images', '--format', '{{.Repository}}:{{.Tag}}'], text=True).splitlines():
