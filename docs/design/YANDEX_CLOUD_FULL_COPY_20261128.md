@@ -225,3 +225,13 @@ archives, полная authenticated OAuth/workout/media/voice/AI приёмка
 отката. Cloud.ru compute/DB/storage/DNS нельзя удалять до закрытия этих пунктов.
 Следующий шаг: смена NS владельцем Beget параллельно подготовке нового runner,
 дальше перенос/проверка эксплуатационных jobs и контролируемый вывод source.
+
+## Итерация 7 — 29.11.2026 — Codex / OpenAI — проверка делегации
+
+По сообщению владельца проверена фактическая смена NS: родительский authority
+a.dns.ripn.net и локальный resolver возвращают ns1.yandexcloud.net и
+ns2.yandexcloud.net. Оба Yandex authority и три канонических A-записи указывают
+на89.169.148.38. Public acceptance10/10HTTPS/API/401/JitsiSDK и DNS успешна.
+Это подтверждает делегацию DNS в Yandex Cloud, но не завершение authenticated
+пользовательской приёмки, переноса GitHub runner или всего вывода Cloud.ru.
+Source proxy/rollback resources не отключались этой read-only проверкой.
