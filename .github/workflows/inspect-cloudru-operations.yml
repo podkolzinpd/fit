@@ -5,15 +5,40 @@ on:
       phase:
         type: choice
         default: inventory
-        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes]
+        options: [inventory, connectivity, export, database, media, restore, runtime, verify, inspect-target, source-code, certificates, assets, acceptance, configure, finalize, validate, datalens, reboot-check, boot-check, cutover-preflight, cutover-sync, cutover-forward, cutover-activate, cutover-seal, cutover-abort-before-writes, hosted-yc-preflight]
 permissions:
   contents: read
 concurrency:
   group: cloudru-stage-vm
   cancel-in-progress: false
 jobs:
+  hosted-preflight:
+    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && inputs.phase == 'hosted-yc-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the existing Yandex deployment identity without changing cloud resources
+        env:
+          YC_DEPLOY_SA_ID: ${{ vars.YC_DEPLOY_SA_ID }}
+          YC_OIDC_AUDIENCE: https://github.com/podkolzinpd
+        run: bash scripts/yandex-github-oidc.sh
+      - name: Check read access to the exact production folder
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --max-time 20 \
+            --output "$RUNNER_TEMP/fit-folder-access.json" --write-out '%{http_code}' \
+            --header "Authorization: Bearer $YC_IAM_TOKEN" \
+            https://resource-manager.api.cloud.yandex.net/resource-manager/v1/folders/b1gt7dfqg9sht9slnno5)
+          printf 'target_folder_read_http=%s\n' "$status"
+          test "$status" = 200
   copy:
-    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128'
+    if: github.ref == 'refs/heads/codex/fit-yc-copy-20261128' && inputs.phase != 'hosted-yc-preflight'
     runs-on: [self-hosted, cloudru-stage]
     timeout-minutes: 40
     steps:
