@@ -7,7 +7,14 @@ export function nativeRestoreList(list) {
  // These extensions are installed by the managed database API, just as in the
  // initial migration. Catalog function grants are provider-owned too; all
  // application schema, data and ACL entries remain intact.
- return list.split('\n').map(line=>!line.startsWith(';')&&(/ EXTENSION - (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line)||/ COMMENT - EXTENSION (pgaudit|pg_stat_statements|plpgsql)\s*$/.test(line)||/ ACL pg_catalog FUNCTION /.test(line)||/ ACL public FUNCTION (pg_stat_statements|pg_stat_statements_reset|pg_stat_statements_info|pgaudit_ddl_command_end|pgaudit_sql_drop)\(/.test(line))?';'+line:line).join('\n');
+ const providerEntries=[
+  / EXTENSION - (pgaudit|pg_stat_statements|plpgsql)\s*$/,
+  / COMMENT - EXTENSION (pgaudit|pg_stat_statements|plpgsql)\s*$/,
+  / ACL pg_catalog FUNCTION /,
+  / ACL public FUNCTION (pg_stat_statements|pg_stat_statements_reset|pg_stat_statements_info|pgaudit_ddl_command_end|pgaudit_sql_drop)\(/,
+  / ACL public TABLE pg_stat_statements(?:_info)? /,
+ ];
+ return list.split('\n').map(line=>!line.startsWith(';')&&providerEntries.some(pattern=>pattern.test(line))?';'+line:line).join('\n');
 }
 
 export function nativeRestoreProof(expected) {
