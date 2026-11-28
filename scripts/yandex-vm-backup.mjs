@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {encryptCloudruBackup,decryptCloudruBackup} from '/app/dist/cloudru-backup.js';
 import {buildDatabaseConnectionConfig} from '/app/dist/db/connection-config.js';
 import {databaseManifest} from './yandex-vm-db-manifest.mjs';
+import {assertYandexBackupAcl} from './yandex-vm-backup-policy.mjs';
 const require=createRequire('/app/package.json');
 const {Client}=require('pg');
 const {S3Client,GetBucketAclCommand,GetBucketPolicyCommand,PutObjectCommand,GetObjectCommand}=require('@aws-sdk/client-s3');
@@ -17,7 +18,7 @@ try{
  const acl=await storage.send(new GetBucketAclCommand({Bucket:bucket}));
  // Object Storage may return an empty Owner.ID. Bind every actual grant to
  // the exact dedicated backup principal instead of accepting arbitrary owners.
- if(!acl.Grants?.length||acl.Grants.some(g=>g.Grantee?.Type!=='CanonicalUser'||g.Grantee.ID!=='ajemjnvu3ue707cv01e2'||!['READ','WRITE','READ_ACP','WRITE_ACP','FULL_CONTROL'].includes(g.Permission)))throw Error('backup_acl_rejected');
+ assertYandexBackupAcl(acl);
  try{await storage.send(new GetBucketPolicyCommand({Bucket:bucket}));throw Error('backup_policy_rejected');}catch(e){if(!['NoSuchBucketPolicy','NoSuchPolicy'].includes(e.name))throw e;}
  const config=buildDatabaseConnectionConfig('MIGRATION_DATABASE');
  const db=new Client({...config,connectionTimeoutMillis:10000,query_timeout:30000});

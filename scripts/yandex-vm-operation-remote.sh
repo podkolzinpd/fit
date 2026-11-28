@@ -30,7 +30,7 @@ case "$mode" in
     --env-file /opt/fit/secrets/copy-owner.env --env-file /opt/fit/secrets/yandex-backup.env --env BACKUP_ATTEMPT="$id" \
     -v "$directory:/backup" -v "$root/scripts:/ops:ro" "$image" node /ops/yandex-vm-backup.mjs
   restore_image="localhost/fit-yc-backup-restore:$revision"
-  podman build --pull=missing --memory=512m --cpus=0.5 -t "$restore_image" -f "$root/infra/cloudru/backup-restore.Dockerfile" "$root/infra/cloudru" >/dev/null
+  podman build --pull=missing --memory=512m --cpu-period=100000 --cpu-quota=50000 -t "$restore_image" -f "$root/infra/cloudru/backup-restore.Dockerfile" "$root/infra/cloudru" >/dev/null
   podman volume create "$volume" >/dev/null
   podman run --detach --name "$container" --network=none --memory=512m --cpus=0.5 --pids-limit=256 \
     --env POSTGRES_USER=fit_owner --env POSTGRES_DB=fit_restore --env POSTGRES_HOST_AUTH_METHOD=trust \
