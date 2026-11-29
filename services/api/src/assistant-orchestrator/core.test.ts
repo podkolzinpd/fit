@@ -72,7 +72,7 @@ describe('assistant orchestrator contract', () => {
     expect(pilotReply).toContain('найти нужный раздел приложения')
     expect(pilotReply).toContain('обсудить тренировки')
     expect(pilotReply).toContain('Запись тренировки открывается на главной странице')
-    expect(pilotReply).toContain('«Где посмотреть InBody?»')
+    expect(pilotReply).toContain('«Где посмотреть замеры?»')
     expect(pilotReply).not.toContain('подготовить запись выполненной тренировки')
     expect(assistantCapabilitiesReply()).toContain('подготовить запись выполненной тренировки')
   })

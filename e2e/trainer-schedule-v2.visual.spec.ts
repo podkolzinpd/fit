@@ -7059,41 +7059,6 @@ for (const theme of ['light', 'dark']) for (const role of ['client', 'trainer'] 
   })
 }
 
-for(const theme of ['light','dark']) for(const width of [390,430]) test('Client Lime InBody disclosures preserve review and retry '+theme+' '+width,async({page},testInfo)=>{
- await page.setViewportSize({width,height:844});
- await mockPilot(page,{role:'client',profileId:clientId,withMeasurements:true});
- await page.addInitScript(({id,theme})=>localStorage.setItem('fit.clientLime.theme.'+id,theme),{id:clientId,theme});
- let attempt=0, release:()=>void=()=>{}; let hold=false;
- await page.route('https://functions.yandexcloud.net/d4eerma5vk3fqtahbbea',async route=>{
-  if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'content-type,authorization'}});return;}
-  attempt++; if(hold) await new Promise<void>(r=>{release=r});
-  await route.fulfill({status:attempt===1?422:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:attempt===1?'{}':JSON.stringify({recordedOn:'2026-09-24',weightKg:70,inBody:{schemaVersion:1,bodyFatPercent:18,skeletalMuscleMassKg:32,deviceModel:'Test InBody',waistHipRatio:0.85,phaseAngleDeg:5.1},recognizedFieldCount:5,warnings:['Проверьте значения перед сохранением.']})});
- });
- await page.goto('/me/progress'); await expect(page.locator('.inbody-import')).toBeVisible();
- const upload=()=>page.locator('.inbody-import input[type=file]').setInputFiles({name:'inbody-test.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAUAAAAG4CAIAAAC7M6mJAAAFEUlEQVR4nO3TMQ0AIBDAQMC/3d/xwEKa3Cno0j0zC2g6vwOAdwaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCsrgtMLQZPVLE0hgAAAABJRU5ErkJggg==','base64')});
- await upload();await expect(page.locator('.inbody-import-error')).toBeVisible();await page.screenshot({path:testInfo.outputPath('inbody-error.png')});
- hold=true;await upload();await expect(page.getByRole('button',{name:'Распознаём отчёт…'})).toBeDisabled();await page.screenshot({path:testInfo.outputPath('inbody-loading.png')});release();
- await expect(page.locator('.inbody-import-result')).toBeVisible();await page.screenshot({path:testInfo.outputPath('inbody-result.png')});
- await page.getByRole('button',{name:'Проверить и сохранить'}).click();const toggle=page.locator('.client-progress-form .inbody-details summary');await expect(toggle).toHaveClass('progress-details-toggle');await expect(toggle).toHaveCSS('min-height','48px');await toggle.focus();await expect(toggle).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('.client-progress-form .inbody-details')).toHaveAttribute('open','');await page.screenshot({path:testInfo.outputPath('inbody-review-details.png')});
- const form=page.locator('.client-progress-form');await form.getByRole('button',{name:'Отмена'}).click();
- await page.getByRole('button',{name:'Настроить показатели'}).click();await page.screenshot({path:testInfo.outputPath('metrics-form.png')});
-});
-
-for(const pilot of [true,false]) test(`Client InBody card and history scope ${pilot ? 'lime' : 'original'}`,async({page})=>{
- await mockPilot(page,{role:'client',profileId:clientId,clientLime:pilot,withMeasurements:true});
- const entries=[24,23].map((day,i)=>({id:`10000000-0000-4000-8000-00000000005${i}`,clientId,createdBy:clientId,recordedOn:`2026-09-${day}`,weightKg:70-i,chestCm:null,waistCm:null,hipCm:null,notes:null,customMetrics:[],version:1,inBody:{schemaVersion:1,skeletalMuscleMassKg:32,bodyFatPercent:18}}));
- await page.route(`http://127.0.0.1:4100/v1/clients/${clientId}/progress`,r=>r.fulfill({contentType:'application/json',body:JSON.stringify({entries,customMetrics:[],goal:null})}));
- await page.goto('/me/progress');
- const card=page.locator('.inbody-progress-card .inbody-details summary');await expect(card).toBeVisible();
- if(pilot){await expect(card).toHaveClass('progress-details-toggle');await expect(card).toHaveCSS('min-height','48px');}else{await expect(card).not.toHaveClass('progress-details-toggle');await expect(card.locator('svg')).toHaveCount(0);}
- await card.click();await expect(page.locator('.inbody-progress-card .inbody-details')).toHaveAttribute('open','');
- await page.getByRole('button',{name:/История замеров/}).click();
- for(const summary of await page.locator('.client-progress-history .inbody-details summary').all()){
-  if(pilot)await expect(summary).toHaveCSS('min-height','48px');else await expect(summary).not.toHaveClass('progress-details-toggle');
-  await summary.click();await expect(summary.locator('..')).toHaveAttribute('open','');
- }
-});
-
 for(const theme of ['light','dark'])for(const width of [390,430])test(`Client Lime short home actions ${theme} ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:844});await mockPilot(page,{role:'client',profileId:clientId,withGoal:true,workouts:[{...workout,workoutDate:'2026-08-01',status:'planned',exercises:[]}]});
  await page.addInitScript(({id,theme})=>localStorage.setItem(`fit.clientLime.theme.${id}`,theme),{id:clientId,theme});
@@ -7545,3 +7510,18 @@ for (const theme of ['light', 'dark']) for (const width of [390, 430]) {
 }
 
 workoutLifecycleCases()
+
+
+for (const pilot of [true, false]) test(`Client measurements retain history without retired InBody UI ${pilot ? 'lime' : 'original'}`, async ({ page }) => {
+ await mockPilot(page, { role: 'client', profileId: clientId, clientLime: pilot, withMeasurements: true });
+ const entries = [{ id: '10000000-0000-4000-8000-000000000050', clientId, createdBy: clientId, recordedOn: '2026-09-24', weightKg: 70, chestCm: null, waistCm: null, hipCm: null, notes: null, customMetrics: [], version: 1, inBody: { schemaVersion: 1, bodyFatPercent: 18 } }];
+ await page.route(`http://127.0.0.1:4100/v1/clients/${clientId}/progress`, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries, customMetrics: [], goal: null }) }));
+ await page.goto('/me/progress');
+ await expect(page.getByRole('heading', { name: 'Мой прогресс', exact: true })).toBeVisible();
+ await expect(page.locator('.inbody-import, .inbody-progress-card, .inbody-details')).toHaveCount(0);
+ await page.getByRole('button', { name: /История замеров/ }).click();
+ await expect(page.locator('.client-progress-history article.card')).toHaveCount(1);
+ await page.getByRole('button', { name: 'Добавить замер', exact: true }).click();
+ await expect(page.getByLabel('Вес, кг', { exact: true })).toBeVisible();
+ await expect(page.getByRole('button', { name: 'Сохранить замер', exact: true })).toBeVisible();
+});

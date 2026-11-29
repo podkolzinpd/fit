@@ -40,7 +40,7 @@ describe('assistant feature navigation', () => {
   })
 
   it.each([
-    ['InBody', '/me/progress#measurements'],
+    ['Замеры', '/me/progress#measurements'],
     ['Покажи мой прогресс', '/me/progress'],
     ['Хочу в настройки', '/me/settings'],
     ['Мне нужны достижения', '/me/achievements'],
@@ -97,7 +97,7 @@ describe('assistant feature navigation', () => {
 
   it.each([
     ['ПРО-сводка Антона Ковалёва', `/progress/${client.id}?view=pro`],
-    ['InBody Антона Ковалёва', `/progress/${client.id}?view=measurements`],
+    ['Замеры Антона Ковалёва', `/progress/${client.id}?view=measurements`],
     ['Прогресс Антона Ковалёва', `/progress/${client.id}`],
     ['Тренировки Антона Ковалёва', `/clients/${client.id}/workouts`],
     ['Цель Антона Ковалёва', `/clients/${client.id}/goal`],
@@ -117,25 +117,25 @@ describe('assistant feature navigation', () => {
     const reply = assistantNavigationTurn('а какие еще страницы ты мне можешь показать?', 'client', [])?.reply ?? ''
     expect(reply).toContain('Могу открыть эти разделы приложения:')
     expect(reply).toContain('[[fit-link:/me/workouts|Мои тренировки]]')
-    expect(reply).toContain('[[fit-link:/me/progress#measurements|InBody и замеры]]')
+    expect(reply).toContain('[[fit-link:/me/progress#measurements|Замеры]]')
     expect(reply).toContain('[[fit-link:/me/settings|Настройки профиля]]')
     expect(reply).toContain('[[fit-link:/chat|Чаты]]')
   })
 
   it('understands a catalog request phrased as available features', () => {
     const reply = assistantNavigationTurn('Какие функции ты можешь мне показать?', 'client', [])?.reply ?? ''
-    expect(reply).toContain('[[fit-link:/me/progress#measurements|InBody и замеры]]')
+    expect(reply).toContain('[[fit-link:/me/progress#measurements|Замеры]]')
     expect(reply).toContain('[[fit-link:/me/achievements|Достижения]]')
   })
 
   it.each([
-    'а где мне в приложении найти inbody?',
-    'Где загрузить ИнБоди?',
-    'Как открыть анализ состава тела?',
+    'а где мне в приложении найти замеры?',
+    'Как открыть замеры?',
+    'Где посмотреть мои замеры?',
     'Где мои измерения?',
-  ])('opens InBody and measurements for a natural feature query: %s', (message) => {
+  ])('opens measurements for a natural feature query: %s', (message) => {
     expect(assistantNavigationTurn(message, 'client', [])).toEqual({
-      reply: 'Нужный раздел здесь:\n[[fit-link:/me/progress#measurements|InBody и замеры]]',
+      reply: 'Нужный раздел здесь:\n[[fit-link:/me/progress#measurements|Замеры]]',
       action: null,
     })
   })

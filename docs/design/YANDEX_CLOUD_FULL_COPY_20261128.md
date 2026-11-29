@@ -399,3 +399,131 @@ FIT_YC_MONITOR_ENABLED=true, FIT_MONITOR_ENABLED=false; явный test delivery
 Source shutdown и historical archives не выполнены, DNS grace прежний.
 Дальше: CI/main release/read-back, follow-up PR и permanent backup/maintenance
 acceptance, затем отключение legacy jobs/source с сохранением данных.
+
+## Итерация12 — 2026-11-29: остановка Cloud.ru, DNS до 3 декабря
+
+Пользователь сообщил, что отключил DataLens: старое BI-подключение больше не
+является условием сохранения source PG. Затем разрешил автономно отключить
+остальные ресурсы Cloud.ru, сохранив старую DNS-зону до3декабря.
+
+Фактически доставлено до остановки source: PR2138 merged1ef3c78ed18eb48019fc6d6541ef3ea0a7df0684,
+mainCI46200467808 и automatic hosted release46203998404 успешны. PR2139
+mergeda6aa20e5bb9a4f48e29088588ae55b0362007bff; новый mainCI46291183898
+на момент этой записи ещё выполняется. Это не утверждение о его rollout.
+Постоянные main backup46291183897 и maintenance46291186355 успешны.
+Свежий backup:113таблиц/134346строк, полный native restore в отдельную
+validationDB, content/security readback и проверка пустой БД послеROLLBACK.
+
+SourcePG5f76c9c1-f0fe-4cff-86cf-7d39040c55e1 остановлен. SourceVM
+650e61a7-e99b-4399-95db-4ee78def36bd остановлена: терминальный UI-статус
+«Остановлена», доступно «Включить». Старый87.242.117.210:443 не отвечает.
+После остановки VM: публичные проверки Fit3/3DNS и8/8HTTPS/API успешны,
+release1ef3c78ed18eb48019fc6d6541ef3ea0a7df0684. Старые backup/monitor/
+maintenance и доступные source-only deploy/configuration workflows отключены;
+PR validation Jitsi и публичные проверки не отключались.
+
+Архив старых59encrypted DB backup объектов:822956156байт,
+run46203521362, manifestSHA256
+e95dcfe030da7c891c5a2f894b83edbb3378238fb698f9f69894daf98bdcd14e.
+Все объекты прочитаны обратно из private Yandex backup bucket и проверены.
+Дополнительно через текущую owner-сессию Cloud.ru UI скачаны все10версий
+fit/stage/terraform.tfstate:9877949байт. Каждая версия зашифрованаFITBKP01,
+помещена в private Yandex bucket, прочитана обратно, расшифрована и сверена.
+ManifestSHA256e6c41fa8f9cdaf19d3e1173d454cc6d3cfdbd060671963f015c02a976af8110c.
+Ключ для этого отдельного архива сохранён в GitHub secret
+FIT_LEGACY_STATE_ENCRYPTION_KEY. Не удалять его и
+CLOUDRU_BACKUP_ENCRYPTION_KEY: последний нужен для действующих новых backup.
+
+Текущие2326медиа ранее перенесены и побайтно сверены. Дополнительный экспорт
+истории media не завершён: run46294036662 подтвердил private ACL с известным
+app principal по существующей policy, но ListObjectVersions вернул403 на
+source_inventory. ACL/права не расширяли. Source UI показывает2379объектов;
+разница с текущей копией не классифицирована полностью и не объявляется
+сохранённой историей. Source buckets не удалялись.
+
+Необратимое удаление sourceVM через UI остановлено automatic approval review:
+команда «отключай» не сочтена отдельным разрешением на permanent delete.
+Обхода отказа не было. Для удаления VM/64GiBдиска/старогоPG/3bucket/registry/
+публичногоIP требуется конкретное подтверждение удаления; исторические
+media-версии, которые не экспортированы, также требуют явного решения.
+Пока остаются начисления за storage, registry и IP; PG может автоматически
+возобновиться спустя30дней. Это НЕ полное прекращение расходов Cloud.ru.
+DNSzonec3700123-0613-4865-bb80-1c6b9affeb47 сохранена до3декабря; её старые
+NS продолжают отвечать новым IP89.169.148.38. DNS не требует старойVM/PG.
+
+## Итерация13 — 2026-11-29: удаление source и старый личный каталог Яндекса
+
+Пользователь после раскрытия неопределённости с53дополнительными объектами
+ответил: «тогда забей, оставляй только днс». Это явное подтверждение удаления
+перечисленных sourceресурсов, включая неархивированную историю media.
+
+Cloud.ruUI: удалены VM650e61a7-e99b-4399-95db-4ee78def36bd,
+bootdisk6b72fd94-ff92-47ce-8116-6a6740c755b7 и floatingIP
+726f75a7-e8bd-42c5-b39d-8829dcaac30a; readback показывает пустые списки VM,
+дисков и публичныхIP в точном projectc2ad3760-941d-450d-8cf3-eb23f1b151bb.
+PG5f76c9c1-f0fe-4cff-86cf-7d39040c55e1 сначала получил «Удаляется», затем
+исчез из списка кластеров. Удалены все3sourcebucket: backups, stage-media,
+tfstate; ObjectStorage перенаправляет на empty-state/start «Создайте ваш бакет».
+Registryc5b442cd-fa28-4b09-96e4-c93d0cffcbb5 fit-stage удалён вместе с образами;
+readback/getting-started «Создайте ваш реестр артефактов». Созданные для Fit
+subnetc642cb35-cc8a-421d-b959-79715ca53c2d иSG8443dcbc-ad73-4b62-a8c7-3425c1ec2599,
+10577ec8-ec4c-41ee-a84f-1777c9b2d2e4 удалены: история Compute подтверждает
+«Завершена» для всех3операций. Предустановленные Default subnet/SSHgroups и
+организационные учётные записи не удалялись. SNAT gateways и LoadBalancer
+показывают empty-state: отдельных шлюзов/балансировщиков не осталось.
+
+DNSzonec3700123-0613-4865-bb80-1c6b9affeb47 fit-training-public сохранена:
+«Активен», root/www/apiA89.169.148.38, TTL300, почтовые записи неизменны.
+Сохранение до3декабря. Полное удаление проекта не выполнялось: оно затронуло
+бы сохранённую DNS. Не заявляем сверку итогового счёта/отсутствие всех возможных
+начислений организации: подтверждено удаление перечисленных ресурсов Fit.
+После фактического удаления source новая publicпроверка:3/3DNS и8/8HTTPS/API,
+productionrelease1ef3c78ed18eb48019fc6d6541ef3ea0a7df0684. Receipt:
+fit-yc-copy-20261128-report/after-cloudru-deletion-public-20261129.json.
+MainCI2139/run46291183898 завершилсяSUCCESS; rollouta6aa отдельно не утверждаем.
+
+Параллельно пользователь спросил про личный Yandexfolderb1g6sd1kdaiqd1frauk4.
+Сначала текущая учётная запись получила явный no-access. Пользователь сам вошёл
+в brnbstr; после этого разрешённый readonlyUI просмотр показал:
+-7Fitfunctions: push, temporary summary diagnostic, InBody OCR, workoutparser,
+ assistantorchestrator, trainingsummary, programgenerator; ещё3functions
+ orders/returns/cardsstats. Их runtimeusage по одному Active не подтверждён.
+-2VMStopped: fit-speechkit-relay-vm-static/fhm324it2qro0li9epf7,
+ genericcompute-vm-2-2-20-ssd-1776250247531/fv4k8ujo58l4ocr3pa8l;
+ каждая20GiB, публичныеIP89.169.132.80 и178.154.235.80.
+-legacyserverlesscontainer fit-speechkit-relay/bbaqt2khfpvuq21u82i3 Active.
+-YDBrubashechki/etnbtqr1g4bpmrk4boqj Stopped: назначение не приравниваем кFit.
+-Dashboard «Облако заблокировано», DNSсчётчик2, но actualzone-list показал
+ emptysearch-state; не утверждаем фактические2зоны по устаревшему счётчику.
+GitHubvariableYC_SUMMARY_FOLDER_ID до сих порb1g6sd1kdaiqd1frauk4:
+проектные workflows развертывали там прежние внешние функции Fit. Source
+configure-cloudru-ai.mjs удаляет YANDEX_LLM_FUNCTION_URL; migrationruntime
+меняет model/folder/api-key иSpeechKit на targetb1gt7dfqg9sht9slnno5.
+Это свидетельство истории/конфигурации, не полный runtimedependencyaudit.
+В личном старом Yandexfolder ничего не меняли/не удаляли; разрешение на вывод
+Cloud.ru не распространяется на удаление других Yandex/неFitресурсов.
+
+## Итерация14 — 29.11.2026 — Codex / OpenAI — очистка старого каталога
+
+Владелец отдельно разрешил удалить старый Fit и «Рубашечки» в точном каталоге
+b1g6sd1kdaiqd1frauk4, затем подтвердил удаление неизвестной остановленной ВМ
+fv4k8ujo58l4ocr3pa8l вместе с диском и IP178.154.235.80 без восстановления.
+Удалены YDB rubashechki etnbtqr1g4bpmrk4boqj, функции orders/returns/cardsstats
+и все три их таймера; конечные списки YDB и триггеров пусты, в списке функций
+остались только семь старых функций Fit. Остальная очистка ещё не завершена.
+
+Уточнение предыдущего аудита DNS: после включения показа сервисных зон видны
+две автоматические внутренние зоны (internal и 10.in-addr.arpa), связанные
+со старой сетью. Это не публичная зона fit-training.ru; пустой список с
+выключенным фильтром не доказывал отсутствие зон.
+
+Прежний frontend всё ещё вызывал старую InBody OCR функцию. Подготовленный
+перенос отменён прямой командой владельца «вообще выпилить инбади».
+Созданные при подготовке новая функция и отдельный Vision-аккаунт уже удалены.
+Удаление продуктовой функции и сохранение истории описаны в
+[INBODY-RETIRE-01](INBODY_PHOTO_IMPORT_2026-10-02.md#вывод-inbody--29112026).
+Старый OCR выводится после фактического выпуска нового интерфейса.
+
+Открыто: автоматический выпуск a6aa20e5b / run46296339273 отменён по таймауту
+30 минут во время SCP, до подтверждения продвижения версии. Production остаётся
+на1ef3c78ed; требуется отдельная диагностика передачи и проверка нового выпуска.

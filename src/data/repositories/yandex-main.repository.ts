@@ -18,7 +18,6 @@ import type {
   FavoriteWorkoutTemplate,
   ProgressDraft,
   ProgressEntry,
-  InBodyRecognitionResult,
   PublishedTrainingSummary,
   SaveClientGoalInput,
   SaveGoalStageInput,
@@ -55,7 +54,6 @@ import { RepositoryError } from './error'
 import { collectPages } from './collect-pages'
 import { roundMetric } from './progress-rules'
 import { DEFAULT_REST_BETWEEN_SETS } from './workout-rules'
-import { recognizeInBody } from '../queries/inbody-recognition'
 import {
   publishedTrainingSummaryFromRow,
   trainingSummaryFromRow,
@@ -1482,7 +1480,6 @@ export function createYandexMainRepository(
       },
     },
     progress: {
-      recognizeInBody: (clientId, image): Promise<InBodyRecognitionResult> => recognizeInBody(sessionToken, clientId, image),
       async regularity(clientId) {
         const payload = await readJson(queries, `/v1/clients/${clientId}/progress/regularity`, regularitySchema)
         return payload.regularity.map((item) => ({ ...item, periodStart: localDate(item.periodStart), periodEnd: localDate(item.periodEnd) }))

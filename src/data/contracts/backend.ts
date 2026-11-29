@@ -22,8 +22,6 @@ import type {
   InvitationLinkPreview,
   ClientInvitation,
   TrainerMembership,
-  InBodyRecognitionImage,
-  InBodyRecognitionResult,
   WorkoutRegularity,
   RunningProgressSession,
   ProgressEntry,
@@ -155,7 +153,6 @@ export interface DataBackend {
     cancelAccountDeletionRequest(): Promise<void>
   }
   progress: {
-    recognizeInBody(clientId: string, image: InBodyRecognitionImage): Promise<InBodyRecognitionResult>
     regularity(clientId: string): Promise<WorkoutRegularity[]>
     running(clientId: string, periodStart: string, periodEnd: string): Promise<RunningProgressSession[]>
     list(clientId: string): Promise<ProgressEntry[]>

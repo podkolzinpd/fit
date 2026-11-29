@@ -260,3 +260,6 @@ deletion preflight, roster и push сохранены. [Решение](design/S
 29.11 — YC-NATIVE-RESTORE-01/v2: полный restore в rollback-only транзакции
 пустой служебной БД того же Yandex PG, без снятия deletion protection.
 [Замена create/delete, права и проверки](design/YANDEX_CLOUD_FULL_COPY_20261128.md#итерация-11--29112026--codex--openai).
+
+29.11 — INBODY-RETIRE-01: по решению владельца InBody выводится целиком;
+старые данные замеров сохраняются. [Решение и проверка](design/INBODY_PHOTO_IMPORT_2026-10-02.md#вывод-inbody--29112026).
