@@ -1,12 +1,15 @@
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-import {cloudruBackupStorageCredentials,assertPrivateBackupAcl,decryptCloudruBackup} from '/app/dist/cloudru-backup.js';
+import {cloudruBackupStorageCredentials,assertPrivateBackupAcl,decryptCloudruBackup,encryptCloudruBackup} from '/app/dist/cloudru-backup.js';
 import {assertYandexBackupAcl} from './yandex-vm-backup-policy.mjs';
 const {S3Client,ListObjectsV2Command,GetBucketAclCommand,GetBucketVersioningCommand,ListObjectVersionsCommand,GetObjectCommand,PutObjectCommand}=createRequire('/app/package.json')('@aws-sdk/client-s3');
-const sourceBucket='fit-cloudru-backups-c2ad3760';
+const kind=process.env.ARCHIVE_KIND??'backups';
+const buckets={backups:'fit-cloudru-backups-c2ad3760',state:'fit-cloudru-tfstate-c2ad3760',media:'fit-cloudru-stage-media-c2ad3760'};
+if(!Object.hasOwn(buckets,kind))throw Error('archive_kind_rejected');
+const sourceBucket=buckets[kind];
 const targetBucket='fit-copy-backups-b1gt7dfqg9sht9slnno5';
 const sha=x=>createHash('sha256').update(x).digest('hex');
-const validKey=x=>/^db\/\d{4}-\d{2}-\d{2}\/\d+-\d+\.dump\.aesgcm$/.test(x??'');
+const validKey=x=>kind!=='backups'?typeof x==='string'&&x.length>0&&x.length<2048&&!/[\x00-\x1f\x7f]/.test(x):/^db\/\d{4}-\d{2}-\d{2}\/\d+-\d+\.dump\.aesgcm$/.test(x??'');
 let source,target;
 try{
  if(process.getuid()!==0||!/^\d+-\d+$/.test(process.env.ARCHIVE_ATTEMPT??''))throw Error('archive_configuration_rejected');
@@ -28,9 +31,9 @@ try{
     for(const x of page.Contents??[])entries.push({key:x.Key,size:x.Size});
     token=page.IsTruncated?page.NextContinuationToken:undefined;
    }
-   if(entries.length>500)throw Error('archive_object_limit');
+   if(entries.length>10000)throw Error('archive_object_limit');
   }while(token||keyMarker);
-  if(entries.some(x=>!validKey(x.key)||(!x.deleted&&(!Number.isSafeInteger(x.size)||x.size<1||x.size>64*1024*1024)))||entries.reduce((n,x)=>n+(x.size??0),0)>2*1024**3)throw Error('archive_inventory_rejected');
+  if(entries.some(x=>!validKey(x.key)||(!x.deleted&&(!Number.isSafeInteger(x.size)||x.size<0||x.size>128*1024*1024)))||entries.reduce((n,x)=>n+(x.size??0),0)>3*1024**3)throw Error('archive_inventory_rejected');
   return entries.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b),'en'));
  }
  const before=await inventory();if(!before.length)throw Error('archive_inventory_empty');
@@ -38,19 +41,21 @@ try{
  for(const item of before){
   if(item.deleted){receipts.push(item);continue;}
   const value=await source.send(new GetObjectCommand({Bucket:sourceBucket,Key:item.key,...item.version?{VersionId:item.version}:{}}));
-  const encrypted=Buffer.from(await value.Body.transformToByteArray());
-  if(encrypted.length!==item.size)throw Error('archive_source_size_mismatch');
+  const original=Buffer.from(await value.Body.transformToByteArray());
+  if(original.length!==item.size)throw Error('archive_source_size_mismatch');
+  const sourceDigest=sha(original);
+  if(value.Metadata?.sha256&&value.Metadata.sha256!==sourceDigest)throw Error('archive_source_checksum_mismatch');
+  if(kind==='backups'){const plain=decryptCloudruBackup(original,process.env.FIT_BACKUP_ENCRYPTION_KEY);plain.fill(0);}
+  const encrypted=kind==='backups'?original:encryptCloudruBackup(original,process.env.FIT_BACKUP_ENCRYPTION_KEY);
   const digest=sha(encrypted);
-  if(value.Metadata?.sha256&&value.Metadata.sha256!==digest)throw Error('archive_source_checksum_mismatch');
-  const plain=decryptCloudruBackup(encrypted,process.env.FIT_BACKUP_ENCRYPTION_KEY);
-  plain.fill(0);
-  const key='cloudru-archive/'+sourceBucket+'/'+(item.version?'versions/'+sha(item.version)+'/':'current/')+item.key;
+  const key='cloudru-archive/'+sourceBucket+'/'+(item.version?'versions/'+sha(item.version)+'/':'current/')+(kind==='backups'?'':sourceDigest+'/')+item.key+(kind==='backups'?'':'.aesgcm');
   try{await target.send(new PutObjectCommand({Bucket:targetBucket,Key:key,Body:encrypted,IfNoneMatch:'*',ContentType:'application/octet-stream',Metadata:{sha256:digest,'encryption-format':'FITBKP01','key-version':'v1'}}));}
   catch(e){if(e.$metadata?.httpStatusCode!==412)throw e;}
   const downloaded=await target.send(new GetObjectCommand({Bucket:targetBucket,Key:key}));
   const readback=Buffer.from(await downloaded.Body.transformToByteArray());
-  if(readback.length!==encrypted.length||sha(readback)!==digest)throw Error('archive_target_readback_mismatch');
-  receipts.push({...item,targetKey:key,sha256:digest});bytes+=encrypted.length;
+  if(kind==='backups'){if(readback.length!==encrypted.length||sha(readback)!==digest)throw Error('archive_target_readback_mismatch');}
+  else{const plain=decryptCloudruBackup(readback,process.env.FIT_BACKUP_ENCRYPTION_KEY);if(sha(plain)!==sourceDigest)throw Error('archive_target_readback_mismatch');plain.fill(0);}
+  receipts.push({...item,targetKey:key,sha256:sha(readback),sourceSha256:sourceDigest});bytes+=original.length;
  }
  if(JSON.stringify(before)!==JSON.stringify(await inventory()))throw Error('archive_source_changed');
  const manifest=Buffer.from(JSON.stringify({sourceBucket,versioning:versioning??'disabled',receipts}));
@@ -58,6 +63,6 @@ try{
  await target.send(new PutObjectCommand({Bucket:targetBucket,Key:manifestKey,Body:manifest,IfNoneMatch:'*',ContentType:'application/json',Metadata:{sha256:sha(manifest)}}));
  const mr=await target.send(new GetObjectCommand({Bucket:targetBucket,Key:manifestKey}));
  if(sha(Buffer.from(await mr.Body.transformToByteArray()))!==sha(manifest))throw Error('archive_manifest_readback_mismatch');
- console.log(JSON.stringify({event:'cloudru_backup_archive_verified',objects:receipts.filter(x=>!x.deleted).length,deleteMarkers:receipts.filter(x=>x.deleted).length,bytes,manifestSha256:sha(manifest),sourceVersioning:versioning??'disabled',sourceUnchanged:true}));
+ console.log(JSON.stringify({event:'cloudru_backup_archive_verified',kind,sourceBucket,objects:receipts.filter(x=>!x.deleted).length,deleteMarkers:receipts.filter(x=>x.deleted).length,bytes,manifestSha256:sha(manifest),sourceVersioning:versioning??'disabled',sourceUnchanged:true}));
 }catch(e){console.log(JSON.stringify({event:'cloudru_backup_archive_failed',reason:/^archive_[a-z_]+$/.test(e.message??'')?e.message:'storage_or_crypto',status:e.$metadata?.httpStatusCode??0}));process.exitCode=1;}
 finally{source?.destroy();target?.destroy();}
