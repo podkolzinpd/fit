@@ -133,7 +133,7 @@ jobs:
           set -euo pipefail
           mkdir release-artifacts
           mv frontend-release.json release-artifacts/
-          git archive --format=tar "$RELEASE_SHA" | gzip > release-artifacts/source.tar.gz
+          bash scripts/pack-yandex-vm-runtime.sh "$RELEASE_SHA" release-artifacts/source.tar.gz
           docker build --pull --tag "localhost/fit-api:$RELEASE_SHA" services/api
           docker save "localhost/fit-api:$RELEASE_SHA" | gzip > release-artifacts/api-image.tar.gz
       - uses: actions/upload-artifact@v4
