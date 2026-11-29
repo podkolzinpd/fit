@@ -9,8 +9,10 @@ IP `89.169.148.38`. Приложение/БД/media и DNS переведены;
 Новый выпуск использует GitHub-hosted Ubuntu, прежний OIDC helper и отдельный
 `FIT_YC_DEPLOY_SA_ID`. Регистрация self-hosted runner не требуется. Доверие
 постоянной identity ограничено точным immutable subject репозитория и main.
-SA не получает доступ к данным БД или payload Lockbox: `resource-manager.viewer`
+SA не получает SQL credentials или payload Lockbox: `resource-manager.viewer`
 и `vpc.securityGroups.admin` обслуживают metadata и временный transport.
+`managed-postgresql.viewer` ограничен кластером `c9q5ic9v0500c217e71n`: только
+проверка metadata служебной validation-БД; создание/удаление БД в job не нужно.
 SSH использует прежний выделенный ключ целевой VM и закреплённый host key.
 Каждый job открывает TCP22 только своему публичному IPv4/32; удаляет только
 своё tagged правило при успехе, ошибке и неизвестном исходе создания.
@@ -18,9 +20,10 @@ SSH использует прежний выделенный ключ целев
 | Workflow | Назначение |
 | --- | --- |
 | `release-yandex-vm.yml` | Полный успешный CI текущего main, неизменённые feature flags, API image и frontend artifact; candidate/owner/RLS migration guard; promotion и rollback |
-| `backup-yandex-vm.yml` | Ежедневно05:35МСК: consistent PG snapshot, AES-GCM, dedicated private Yandex S3, download/decrypt и isolated PG17 restore с content digest всех таблиц/RLS/grants |
+| `backup-yandex-vm.yml` | Ежедневно05:35МСК: consistent PG snapshot, AES-GCM, dedicated private Yandex S3, download/decrypt и restore в rollback-only транзакции служебной БД того же Yandex PG кластера, content digest всех таблиц и RLS/grants |
 | `monitor-yandex-vm.yml` | Прежние public probes и получатели alert; host metrics из новой VM; `FIT_YC_MONITOR_ENABLED` |
-| `yandex-vm-operation.yml` | Общий main-only hosted transport для backup и monitor install/export |
+| `yandex-vm-operation.yml` | Общий main-only hosted transport для backup, monitor install/export и maintenance |
+| `maintain-yandex-vm.yml` | Ежедневно05:17МСК: старые завершённые build artifacts/images, с сохранением current/rollback/трёх последних и возраста7дней |
 
 Новые release/backup сериализуются также remote flock, чтобы ожидающий monitor
 не вытеснял release из единственного pending GitHub concurrency slot. Pending
@@ -31,6 +34,27 @@ lock, с отдельным verify-full backup до изменений. При �
 только одноразовому backup container. Secret с историческим названием
 `CLOUDRU_BACKUP_ENCRYPTION_KEY` сохраняет provider-independent ключ AES-GCM,
 а не доступ к Cloud.ru. Новые backup объекты используют Yandex endpoint.
+
+Restore drill использует пустую служебную БД `fit_restore_46200779354_1`, owner
+`fit_owner`. Основная `fit` никогда не является restore target. Защита кластера
+остаётся включённой. Оригинальный encrypted dump не меняется; provider-installed
+extensions, их известные ACL, системные function ACL pg_catalog и DEFAULT ACL
+postgres сохраняют native defaults,
+все application schema/data/grants восстанавливаются. PostgreSQL Яндекса
+использует `pg_attver`, поэтому vanilla PG17 несовместим с этим полным dump.
+
+Восстановление, SET CONSTRAINTS ALL IMMEDIATE, сверка всех таблиц/строк/digest и
+трёх RLS/grants проверок проходят в одной транзакции через native PG. В конце
+всегда ROLLBACK, при ошибке ON_ERROR_STOP закрывает соединение с rollback.
+PSQL ограничен пятью минутами; cleanup удаляет только свой именованный client
+container и plaintext scratch files. Отдельное соединение затем подтверждает
+отсутствие пользовательских таблиц;
+только после этого обновляется BACKUP_VERIFIED_AT. Служебная БД не получает
+доступ fit_api и не хранит восстановленные пользовательские данные между runs.
+
+Retention не затрагивает media, DB backups, secrets и опубликованные OTA:
+он удаляет лишь старые завершённые incoming/operations/OTA build directories, исходники
+release/frontend candidates и неиспользуемые API images.
 
 После первой проверки новых workflows нужно отключить старые автоматические
 Cloud.ru jobs/host monitor. Старый private snapshot не является rollback после

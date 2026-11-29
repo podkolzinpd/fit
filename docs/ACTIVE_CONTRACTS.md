@@ -256,3 +256,7 @@ deletion preflight, roster и push сохранены. [Решение](design/S
 со старым редиректом. Cloud.ru упаковка отвязана от provider config;
 проверка канонического сайта и совместимость старых release-пакетов сохраняются.
 [Решение и фактические проверки](design/VERCEL_RETIREMENT_20261118.md).
+
+29.11 — YC-NATIVE-RESTORE-01/v2: полный restore в rollback-only транзакции
+пустой служебной БД того же Yandex PG, без снятия deletion protection.
+[Замена create/delete, права и проверки](design/YANDEX_CLOUD_FULL_COPY_20261128.md#итерация-11--29112026--codex--openai).
