@@ -9,7 +9,7 @@ private="/opt/fit/secrets/archive-cloudru-$id.env"
 cleanup(){ ssh -F "$config" fit-yc "sudo rm -f -- '$private'"; }
 ssh -F "$config" fit-yc "set -e; sudo test ! -L '$private'; sudo test ! -L '$directory'; sudo test ! -e '$private'; sudo test ! -e '$directory'; sudo install -d -m 755 '$directory'"
 trap cleanup EXIT
-tar -cf - scripts/fit-yc-archive-backups.mjs scripts/yandex-vm-backup-policy.mjs | ssh -F "$config" fit-yc "sudo tar -xf - -C '$directory' --strip-components=1"
+tar -cf - scripts/fit-yc-archive-backups.mjs scripts/yandex-vm-backup-policy.mjs scripts/repair-cloudru-media-acl.mjs | ssh -F "$config" fit-yc "sudo tar -xf - -C '$directory' --strip-components=1"
 python3 - <<'PY' | ssh -F "$config" fit-yc "sudo python3 -c 'import json,os,sys;from pathlib import Path;os.umask(0o077);x=json.load(sys.stdin);p=Path(sys.argv[1]);assert not p.exists() and not p.is_symlink();assert set(x)=={\"CLOUDRU_BACKUP_KEY_ID\",\"CLOUDRU_BACKUP_KEY_SECRET\",\"CLOUDRU_BACKUP_ACCOUNT_ID\"};assert all(v and \"\\n\" not in v and \"\\r\" not in v for v in x.values());p.write_text(\"\".join(k+\"=\"+v+\"\\n\" for k,v in x.items()));p.chmod(0o600)' '$private'"
 import os,json
 print(json.dumps({k:os.environ[k] for k in ['CLOUDRU_BACKUP_KEY_ID','CLOUDRU_BACKUP_KEY_SECRET','CLOUDRU_BACKUP_ACCOUNT_ID']}))

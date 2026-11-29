@@ -1,6 +1,7 @@
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {cloudruBackupStorageCredentials,assertPrivateBackupAcl,decryptCloudruBackup,encryptCloudruBackup} from '/app/dist/cloudru-backup.js';
+import {planMediaAclReadRepair} from './repair-cloudru-media-acl.mjs';
 import {assertYandexBackupAcl} from './yandex-vm-backup-policy.mjs';
 const {S3Client,ListObjectsV2Command,GetBucketAclCommand,GetBucketVersioningCommand,ListObjectVersionsCommand,GetObjectCommand,PutObjectCommand}=createRequire('/app/package.json')('@aws-sdk/client-s3');
 const kind=process.env.ARCHIVE_KIND??'backups';
@@ -18,7 +19,7 @@ try{
  stage='source_acl';
  const sourceAcl=await source.send(new GetBucketAclCommand({Bucket:sourceBucket}));
  console.log(JSON.stringify({event:'cloudru_archive_source_acl',kind,ownerPresent:Boolean(sourceAcl.Owner?.ID),grants:sourceAcl.Grants?.length??0,canonicalGrants:(sourceAcl.Grants??[]).filter(x=>x.Grantee?.Type==='CanonicalUser').length,groupGrants:(sourceAcl.Grants??[]).filter(x=>x.Grantee?.Type==='Group').length,knownBackupGrants:(sourceAcl.Grants??[]).filter(x=>x.Grantee?.ID===process.env.CLOUDRU_BACKUP_ACCOUNT_ID).length}));
- assertPrivateBackupAcl(sourceAcl,process.env.CLOUDRU_BACKUP_ACCOUNT_ID);
+ if(kind==='media')planMediaAclReadRepair(sourceAcl);else assertPrivateBackupAcl(sourceAcl,process.env.CLOUDRU_BACKUP_ACCOUNT_ID);
  stage='target_acl';
  assertYandexBackupAcl(await target.send(new GetBucketAclCommand({Bucket:targetBucket})));
  stage='source_versioning';
