@@ -55,3 +55,15 @@ const {Client}=createRequire('/app/package.json')('pg');
 const db=new Client({...buildDatabaseConnectionConfig('MIGRATION_DATABASE'),connectionTimeoutMillis:10000,query_timeout:10000});
 try{await db.connect();console.log(JSON.stringify({event:'database_owner_capabilities',rows:(await db.query('select rolcreatedb,rolcreaterole,rolsuper from pg_roles where rolname=current_user')).rows}));}catch(e){console.log(JSON.stringify({event:'database_metadata_failed',code:/^[A-Z0-9]{5}$/.test(e.code??'')?e.code:'unknown'}));process.exitCode=1;}finally{await db.end();}
 JS
+
+probe="$RUNNER_TEMP/fit-transfer-probe-$GITHUB_RUN_ID"
+dd if=/dev/urandom of="$probe" bs=1M count=4 status=none
+for protocol in sftp legacy;do
+  started=$(date +%s)
+  if test "$protocol" = legacy;then opts=(-O);else opts=();fi
+  if timeout 100 scp "${opts[@]}" -F "$FIT_YC_SSH_CONFIG" "$probe" "fit-yc:/tmp/fit-transfer-probe-$GITHUB_RUN_ID";then
+    echo "transfer_probe_protocol=$protocol seconds=$(( $(date +%s)-started )) bytes=4194304"
+  else echo "transfer_probe_protocol=$protocol failed=true";fi
+  ssh -F "$FIT_YC_SSH_CONFIG" fit-yc "rm -f /tmp/fit-transfer-probe-$GITHUB_RUN_ID"
+done
+rm -f "$probe"
