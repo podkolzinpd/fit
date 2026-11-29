@@ -7518,6 +7518,7 @@ for (const pilot of [true, false]) test(`Client measurements retain history with
  await page.route(`http://127.0.0.1:4100/v1/clients/${clientId}/progress`, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries, customMetrics: [], goal: null }) }));
  await page.goto('/me/progress');
  await expect(page.getByRole('heading', { name: 'Мой прогресс', exact: true })).toBeVisible();
+ await expect(page.locator('.phone-frame.fit-client-lime')).toHaveCount(pilot ? 1 : 0);
  await expect(page.locator('.inbody-import, .inbody-progress-card, .inbody-details')).toHaveCount(0);
  await page.getByRole('button', { name: /История замеров/ }).click();
  await expect(page.locator('.client-progress-history article.card')).toHaveCount(1);
