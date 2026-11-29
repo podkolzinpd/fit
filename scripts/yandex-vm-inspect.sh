@@ -7,6 +7,9 @@ assert Path('/opt/fit-copy/PRODUCTION_ACTIVE').exists()
 units={n:subprocess.run(['systemctl','is-active','--quiet',n]).returncode==0 for n in ['fit-api','fit-frontend-stage','fit-speechkit','fit-jitsi','nginx','coturn','fit-background.timer','certbot.timer']}
 assert all(units.values())
 print(json.dumps({'event':'hosted_yandex_vm_inspected','units':units,'release':Path('/opt/fit/RUNNING_SHA').read_text().strip(),'hostNode':shutil.which('node'),'hostPodman':shutil.which('podman'),'diskFreeBytes':shutil.disk_usage('/').free}))
+for d in sorted(Path('/opt/fit/incoming').glob('*'))[-5:]:
+    if d.is_dir():print(json.dumps({'event':'release_transfer_files','attempt':d.name,'files':[{ 'name':p.name,'bytes':p.stat().st_size } for p in d.iterdir() if p.is_file() and p.name in ['source.tar.gz','frontend-release.json','api-image.tar.gz','promote.sh','FINISHED']]}))
+print(json.dumps({'event':'sshd_sftp_subsystem','lines':[line.strip() for line in Path('/etc/ssh/sshd_config').read_text().splitlines() if line.strip().startswith('Subsystem')]}))
 for p in sorted(Path('/opt/fit/backup-attempts').glob('*/private-restore-error.txt'))[-5:]:
     content=p.read_text()[:131072]
     codes=[]
