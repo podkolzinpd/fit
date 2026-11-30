@@ -171,7 +171,7 @@ export async function readbackOta(verified, fetcher = fetch) {
       || response.headers.get('cache-control') !== 'no-store'
       || !Buffer.from(await response.arrayBuffer()).equals(verified.manifest)) throw new Error('OTA_PUBLIC_MANIFEST_MISMATCH')
   await verifyPublicArchive(verified, fetcher)
-  const unknown = await fetcher(`${verified.policy.origin}/mobile-updates/android/not-a-release`, { signal: AbortSignal.timeout(15000) })
+  const unknown = await fetcher(`${verified.policy.origin}/mobile-updates/android/not-a-release`, { redirect: 'error', signal: AbortSignal.timeout(15000) })
   if (unknown.status !== 404) throw new Error('OTA_PUBLIC_UNKNOWN_PATH')
 }
 

@@ -109,7 +109,8 @@ test('hosted CLI readback uses public HTTPS and still rejects incorrect public c
     import assert from 'node:assert/strict';
     import {readFileSync} from 'node:fs';
     let calls = 0;
-    globalThis.fetch = async url => {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.redirect, 'error');
       calls++;
       if (url === ${JSON.stringify(publicManifestUrl)}) return new Response(readFileSync(${JSON.stringify(manifest)}),
         {headers:{'access-control-allow-origin':'https://localhost','cache-control':${JSON.stringify(cache)}}});
