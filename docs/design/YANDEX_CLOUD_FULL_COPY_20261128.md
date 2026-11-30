@@ -545,3 +545,22 @@ SCP передаёт каждый файл с лимитом 600 секунд и
 Проверка архива извлекает и импортирует зависимости frontend helpers и
 проверяет синтаксис; отдельный тест включён в существующий CI quality step.
 Открыто: нужен успешный выпуск на действующей ВМ и readback SHA.
+
+### Дополнение — 30.11.2026 — неполный runtime archive
+
+Main4fdd03a / CI46373437805 прошёл полностью, Android debug46373437796 после
+повтора HTTP429 Maven также SUCCESS. Выпуск46379143825 передал и проверил все
+три файла: source8354 байта, frontend44994904, API91743219. Миграций0;
+candidate API и frontend loopback прошли. Активация frontend остановилась:
+архив не содержал infra/cloudru/fit-frontend-stage.service, который shell-helper
+читает через install. Это ошибка состава пакета, а не отказ передачи.
+
+Откат восстановил прежние frontend и API; публичная проверка08:16UTC
+подтвердила release1ef3c78ed и прежний интерфейс. Добавлен прежний systemd unit
+без изменения содержимого; archive-test теперь проверяет также литеральные
+infra-пути shell helpers, а не только JS imports. Ограничение64KiB сохранено.
+Отвергнуты ручная подмена файла на production и ослабление проверок: исправление
+проходит обычный PR/CI, затем повторяется полный выпуск с новым exact-main SHA.
+Локально:22/22 archive/prepare/promote/release теста, workflow docs links,
+budgets и archive integrity прошли. Открыто: CI исправления, web/Android OTA
+readback и окончательное снятие OCR.
