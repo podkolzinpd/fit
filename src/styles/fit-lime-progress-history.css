@@ -344,69 +344,6 @@
 .measurement-story-management:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
     border-top: 1px solid var(--border)
 }
-.inbody-import:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface-raised)
-}
-.inbody-import-copy h2:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    font-size: var(--type-title-size)
-}
-.inbody-import-error:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--danger)
-}
-.inbody-import-result:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken)
-}
-.inbody-details summary:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    font-weight: var(--weight-semibold)
-}
-.inbody-details dt:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--muted);
-    font-size: var(--type-caption-size)
-}
-.inbody-segments p:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--muted);
-    font-size: var(--type-caption-size)
-}
-.inbody-segments p span:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--fg);
-    font-weight: var(--weight-semibold)
-}
-.inbody-progress-card:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface-raised)
-}
-.inbody-progress-card > header h2:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    font-size: var(--type-title-size)
-}
-.inbody-progress-card > header time:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--muted);
-    font-size: var(--type-caption-size)
-}
-.inbody-progress-metrics > div:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken)
-}
-.inbody-progress-metrics span:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--muted);
-    font-size: var(--type-caption-size)
-}
-.inbody-progress-metrics small:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--muted);
-    font-size: var(--type-caption-size)
-}
-.inbody-progress-metrics strong:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    font-size: var(--type-body-size)
-}
-.inbody-progress-metrics small.positive:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--success)
-}
-.inbody-progress-metrics small.negative:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
-    color: var(--danger)
-}
 .measurement-story-management .client-progress-form:where(:is(.fit-client-lime.progress-identity,.fit-client-lime.progress-identity *,.fit-lime-shell.trainer-progress-identity,.fit-lime-shell.trainer-progress-identity *)) {
     border-top: 1px solid var(--border)
 }

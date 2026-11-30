@@ -787,25 +787,6 @@ export interface InBodyMeasurement {
   segmental?: InBodySegmentMeasurement[]
 }
 
-export interface InBodyRecognitionImage {
-  dataUrl: string
-  mimeType: 'image/jpeg'
-  width: number
-  height: number
-  sizeBytes: number
-}
-
-export interface InBodyRecognitionResult {
-  recordedOn?: LocalDate
-  weightKg?: number
-  waistCm?: number
-  hipCm?: number
-  chestCm?: number
-  inBody: InBodyMeasurement
-  recognizedFieldCount: number
-  warnings: string[]
-}
-
 export interface ProgressDraft {
   id?: UUID
   clientId: UUID

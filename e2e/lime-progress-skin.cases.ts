@@ -1,5 +1,5 @@
 import {expect,test,type Page,type Route,type Request} from '@playwright/test'
-import {readFile,writeFile} from 'node:fs/promises'
+import {writeFile} from 'node:fs/promises'
 import {mockPilot,coachGestureWorkout,clientId,trainerId,type MockWorkout} from './fit-lime-fixtures'
 import {mockProgressBundle} from './native-progress-fixture'
 import {localDate} from '../src/shared/local-date'
@@ -29,8 +29,6 @@ const samples:readonly Sample[]=[
  {role:'client',theme:'dark',width:375,mode:'delete-error',lime:true},
  {role:'client',theme:'light',width:375,mode:'metrics-create',lime:true},
  {role:'client',theme:'dark',width:430,mode:'metrics-archive',lime:true},
- {role:'client',theme:'light',width:390,mode:'inbody',lime:true},
- {role:'client',theme:'dark',width:430,mode:'inbody-error',lime:true},
  {role:'client',theme:'light',width:390,mode:'query-error',lime:true},
  {role:'client',theme:'dark',width:375,mode:'analysis-query-error',lime:true},
  {role:'client',theme:'dark',width:390,mode:'history',lime:true,reference:false},
@@ -50,7 +48,6 @@ const samples:readonly Sample[]=[
  {role:'trainer',theme:'light',width:430,mode:'query-error',lime:true},
  {role:'trainer',theme:'dark',width:375,mode:'analysis-query-error',lime:true},
  {role:'client',theme:'light',width:390,mode:'focus',lime:true},
- {role:'client',theme:'dark',width:430,mode:'focus-negative',lime:true},
  {role:'trainer',theme:'dark',width:390,mode:'focus',lime:true},
  {role:'trainer',theme:'dark',width:430,mode:'measurement-focus',lime:true},
  {role:'client',theme:'light',width:390,mode:'body-focus',lime:true,gender:'male'},
@@ -124,7 +121,7 @@ async function prepareProgressSkin(page:Page,sample:Sample){
  await page.route('**/v1/training-summaries/*/unpublish',async r=>{const body=r.request().postDataJSON() as {expectedVersion:number};expect(body.expectedVersion).toBe(version);version++;published=false;return r.fulfill({status:204})})
  let recognitionCount=0
  const recognitionPath='/d4eerma5vk3fqtahbbea'
- await page.route('https://functions.yandexcloud.net'+recognitionPath,async r=>{if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,x-fit-session','access-control-allow-methods':'POST,OPTIONS'}});recognitionCount++;if(recognitionCount===1&&sample.mode==='inbody'){held++;await gate}if(recognitionCount===1&&sample.mode==='inbody-error')return r.fulfill({status:422,headers:{'access-control-allow-origin':'*'},json:{error:'not_found'}});return r.fulfill({headers:{'access-control-allow-origin':'*'},json:{recordedOn:'2026-11-12',weightKg:78,chestCm:100,waistCm:80,hipCm:96,inBody,recognizedFieldCount:9,warnings:['Проверьте значения перед сохранением.']}})})
+ await page.route('https://functions.yandexcloud.net'+recognitionPath,async r=>{recognitionCount++;return r.abort('blockedbyclient')})
  return {actor,entries:()=>entries,metrics:()=>metrics,initialData,finalData:()=>({entries,metrics,customValues,goal,summary:empty?null:summary()}),workoutHistory,backend,writes,reads,errors,failed,responses,consoleErrors,recognitionPath,recognitionCount:()=>recognitionCount,held:()=>held,release,queryRecover:()=>{queryFail=false},attempts:()=>attempts}
 }
 
@@ -144,10 +141,10 @@ export function limeProgressSkinCases(){
   const history=()=>scope.locator(sample.role==='client'?'.client-progress-history':'.progress-history')
   const ready=async()=>{
    if(external){await expect(scope.locator('.workout-chronicle-card').first()).toBeVisible();return}
-   if(sample.mode==='empty'){await expect(scope.locator('.progress-overview-panel')).toBeVisible();await expect(scope.locator('.inbody-progress-card')).toHaveCount(0);return}
+   if(sample.mode==='empty'){await expect(scope.locator('.progress-overview-panel')).toBeVisible();return}
    if(sample.role==='trainer'&&measurementMode){await expect(scope.locator('.trainer-measurements-workspace')).toBeVisible();await expect(scope.locator('.chart .recharts-surface')).toBeVisible();return}
    if(sample.role==='trainer'&&sample.mode.startsWith('running')){await expect(scope.locator('.running-progress-card')).toBeVisible();if(sample.mode!=='running-empty')await expect(scope.locator('.running-progress-total')).toBeVisible();return}
-   if(sample.role==='client'){await expect(scope.locator('.inbody-progress-card').first()).toBeVisible();if(advanced){await expect(scope.getByRole('tabpanel',{name:'ПРО',exact:true})).toBeVisible();await expect(scope.getByRole('button',{name:'Открыть анализ',exact:true,includeHidden:true})).toBeAttached()}else await expect(scope.getByRole('button',{name:'Открыть анализ',exact:true})).toBeVisible()}
+   if(sample.role==='client'){await expect(scope.locator('.inbody-progress-card')).toHaveCount(0);if(advanced){await expect(scope.getByRole('tabpanel',{name:'ПРО',exact:true})).toBeVisible();await expect(scope.getByRole('button',{name:'Открыть анализ',exact:true,includeHidden:true})).toBeAttached()}else await expect(scope.getByRole('button',{name:'Открыть анализ',exact:true})).toBeVisible()}
    else{await expect(scope.locator('.client-copy-toggle')).toBeVisible();await expect(scope.locator('.trainer-progress-week')).toBeVisible()}
   }
   const openHistory=async()=>{await management().getByRole('button',{name:/История/}).click();await expect(history()).toBeVisible();await expect(history().locator('article.card')).toHaveCount(f.entries().length)}
@@ -178,14 +175,14 @@ export function limeProgressSkinCases(){
    else if(sample.mode==='focus'||sample.mode==='focus-negative'||sample.mode==='measurement-focus'||sample.mode==='body-focus'){
     // Explicit keyboard interaction belongs to the scenario, never the probe.
     const focus=async(target:ReturnType<Page['locator']>,state:string)=>{await expect(target).toHaveCount(1);await expect(target).toBeVisible();await page.keyboard.press('Tab');await target.focus();await expect(target).toBeFocused();expect(await target.evaluate(n=>n.matches(':focus-visible'))).toBe(true);await probe(state)}
-    const details=async()=>{const item=scope.locator('.inbody-progress-card .inbody-details').first();await item.locator(':scope > summary').press('Enter');await expect(item).toHaveAttribute('open','');await expect(item.locator('dl > div').first()).toBeVisible();await probe('inbody-details')}
+    const details=async()=>{await openHistory();await expect(history().locator('article.card')).toHaveCount(f.entries().length);await probe('measurement-history')}
     if(sample.mode==='body-focus'){
      const disclosure=scope.locator('#body-map');if(await disclosure.evaluate(n=>n instanceof HTMLDetailsElement&&!n.open))await disclosure.locator(':scope > summary').click()
      const map=scope.locator('.body-progress-map');await expect(map.locator('image.body-progress-figure-image')).toBeVisible();await focus(map.locator('.body-progress-region[tabindex="0"]').first(),'body-region-focus');const picker=map.locator('.body-progress-zone-picker');await focus(picker.locator(':scope > summary'),'zone-picker-focus');await picker.locator(':scope > summary').press('Enter');await expect(picker).toHaveAttribute('open','');await focus(picker.locator('.body-progress-zone-list button').first(),'zone-list-focus')
     }else if(sample.mode==='measurement-focus'){
      await management().getByRole('button',{name:'Добавить замер',exact:true}).click();await expect(form()).toBeVisible();await focus(form().locator('input[name="weightKg"]'),'measurement-field-focus');await form().getByRole('button',{name:'Отмена',exact:true}).click();await openMetrics();await focus(scope.locator('.metrics-manager select[aria-label="Готовый замер"]'),'measurement-select-focus');await details()
     }else if(sample.role==='client'){
-     await focus(scope.locator('.athlete-achievements-preview a[href="/me/achievements"]'),'achievement-focus');if(sample.mode==='focus-negative')await expect(scope.locator('.inbody-progress-card .negative').first()).toBeVisible();await details()
+     await focus(scope.locator('.athlete-achievements-preview a[href="/me/achievements"]'),'achievement-focus');await details()
     }else{
      await focus(scope.locator('.trainer-progress-route-card.measurements'),'route-focus');const signals=scope.locator('.trainer-progress-signals');await signals.getByRole('button',{name:'Показать',exact:true}).click();await expect(signals.locator('.trainer-progress-signals-content')).toBeVisible();await probe('trainer-signals');await scope.getByRole('button',{name:'Подробный анализ',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Подробный анализ',exact:true});await expect(dialog).toBeVisible();await probe('trainer-detailed-analysis');await dialog.getByRole('button',{name:'Закрыть',exact:true}).click()
     }
@@ -226,11 +223,6 @@ export function limeProgressSkinCases(){
     if(sample.mode==='metrics-create'){
      await manager.getByLabel('Название показателя',{exact:true}).fill('Показатель MC53');await manager.getByLabel('Единица измерения',{exact:true}).fill('см');await manager.getByRole('group',{name:'Новый показатель',exact:true}).getByRole('button',{name:'Добавить',exact:true}).click();await expect.poll(()=>f.held()).toBe(1);await probe('metric-create-pending');f.release();await expect(manager.getByRole('alert')).toBeVisible();observations.push({source:'MetricsManager.addManual',kind:'existing behavior, not requested design',nameAfterFailedCreate:await manager.getByLabel('Название показателя',{exact:true}).inputValue(),unitAfterFailedCreate:await manager.getByLabel('Единица измерения',{exact:true}).inputValue()});await probe('metric-create-error')
     }else{const first=manager.locator('.metric').first();await first.getByRole('button',{name:'В архив',exact:true}).click();await expect.poll(()=>f.held()).toBe(1);await expect(first.getByRole('button',{name:'В архив',exact:true})).toBeDisabled();await probe('metric-archive-pending');f.release();await expect(manager.getByRole('alert')).toBeVisible();await probe('metric-archive-error');await first.getByRole('button',{name:'В архив',exact:true}).click();await expect(first.getByRole('button',{name:'Вернуть',exact:true})).toBeVisible()}
-   }else if(sample.mode==='inbody'||sample.mode==='inbody-error'){
-    const section=scope.locator('.inbody-import');await expect(section).toBeVisible();const image=await readFile('public/exercises/vital/air-bike-sprint.jpg');await section.locator('input[type="file"]').setInputFiles({name:'mc53-synthetic-inbody.jpg',mimeType:'image/jpeg',buffer:image})
-    if(sample.mode==='inbody'){await expect.poll(()=>f.held()).toBe(1);await expect(section.getByRole('button',{name:'Распознаём отчёт…',exact:true})).toBeDisabled();await probe('inbody-recognizing');f.release()}
-    else{await expect(section.getByRole('alert')).toBeVisible();await probe('inbody-error');await section.locator('input[type="file"]').setInputFiles({name:'mc53-synthetic-inbody.jpg',mimeType:'image/jpeg',buffer:image})}
-    await expect(section.locator('.inbody-import-result')).toBeVisible();await probe('inbody-recognized');await section.getByRole('button',{name:'Проверить и сохранить',exact:true}).click();await expect(form()).toBeVisible();await expect(form().getByLabel('Вес, кг',{exact:true})).toHaveValue('78');await expect(form().getByLabel('Дата',{exact:true})).toHaveValue('2026-11-12');if(sample.mode==='inbody')await probe('inbody-review');await form().getByRole('button',{name:'Отмена',exact:true}).click();expect(f.entries()).toEqual(f.initialData.entries)
    }else if(sample.mode==='measurements'||sample.mode==='chart'){
     await probe('measurement-chart');const tabs=scope.locator('.metric-tabs');await tabs.getByRole('button',{name:'Талия',exact:true}).click();await expect(scope.getByRole('region',{name:'График показателя «Талия»',exact:true})).toBeVisible();await probe('waist-chart')
     await tabs.getByRole('button',{name:'⋯',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Другие метрики',exact:true});await expect(dialog).toBeVisible();await probe('metric-overflow');await dialog.getByRole('button',{name:/Плечи/}).click();await expect(dialog).toHaveCount(0);await expect(scope.getByRole('region',{name:'График показателя «Плечи»',exact:true})).toBeVisible()
@@ -238,9 +230,8 @@ export function limeProgressSkinCases(){
   }
   const finalData=f.finalData(),unchangedWorkoutHistory=JSON.stringify(f.backend.getWorkouts())===f.workoutHistory
   await writeFile(info.outputPath('progress-skin.json'),JSON.stringify({sample,route,fixedNow:'2026-11-13T09:00:00Z',period:range,states,initialData:f.initialData,finalData,writes:f.writes,reads:f.reads,unchangedWorkoutHistory,recognitionCount:f.recognitionCount(),mutationAttempts:f.attempts(),observations,diagnostics:{errors:f.errors,failed:f.failed,responses:f.responses,consoleErrors:f.consoleErrors}}))
-  expect(f.errors).toEqual([]);expect(unchangedWorkoutHistory).toBe(true)
+  expect(f.recognitionCount()).toBe(0);expect(f.errors).toEqual([]);expect(unchangedWorkoutHistory).toBe(true)
   const expectedErrors: {method:string;path:string;status:number}[]=[]
-  if(sample.mode==='inbody-error')expectedErrors.push({method:'POST',path:f.recognitionPath,status:422})
   if(['measurement-save','delete-error','metrics-create','metrics-archive','analysis-generate','analysis-copy'].includes(sample.mode)){
    const path=sample.mode==='measurement-save'?'/v1/progress':sample.mode==='delete-error'?'/v1/progress/'+fixtureId(600):sample.mode==='metrics-create'?'/v1/progress-metrics':sample.mode==='metrics-archive'?'/v1/progress-metrics/'+fixtureId(700)+'/archive':sample.mode==='analysis-generate'?'/v1/clients/'+clientId+'/training-summaries/generate':'/v1/training-summaries/'+fixtureId(900)+'/publish'
    expectedErrors.push({method:sample.mode==='delete-error'?'DELETE':sample.mode==='metrics-archive'?'PUT':'POST',path,status:503})
@@ -249,7 +240,7 @@ export function limeProgressSkinCases(){
   expect(f.consoleErrors.filter(e=>!expectedErrors.some(x=>x.path===e.path)||!e.text.startsWith('Failed to load resource:'))).toEqual([])
   if(f.failed.length){expect(sample.mode).toBe('analysis-copy');for(const failure of f.failed){expect(failure.error).toBe('net::ERR_ABORTED');expect(failure.method).toBe('POST');expect(failure.responseStatus).toBe(204);expect([`/v1/training-summaries/${fixtureId(900)}/publish`,`/v1/training-summaries/${fixtureId(900)}/unpublish`]).toContain(failure.path)}expect(f.failed.length).toBeLessThanOrEqual(2);expect(finalData.summary?.published).toBe(false)}else expect(f.failed).toEqual([])
   expect(f.writes.filter(w=>w.path.startsWith('/v1/workouts'))).toEqual([])
-  if(!['measurement-save','delete-error','metrics-create','metrics-archive','analysis-generate','analysis-copy','inbody','inbody-error'].includes(sample.mode)){expect(f.writes).toEqual([]);expect(finalData).toEqual(f.initialData)}
+  if(!['measurement-save','delete-error','metrics-create','metrics-archive','analysis-generate','analysis-copy'].includes(sample.mode)){expect(f.writes).toEqual([]);expect(finalData).toEqual(f.initialData)}
   for(const state of states){if(external)expect(state.owners).toEqual([]);else assertEditorOwnership(state,sample.lime,progressContract)}
  })
 }

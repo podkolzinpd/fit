@@ -87,7 +87,7 @@ test('finance/template visual matrices cannot grow back into full business chain
   assert.doesNotMatch(bodies.get('template'), /page\.clock|page\.reload|commands|\/health|rows\.size/)
 })
 
-test('real Playwright partitions preserve the 766-case union without duplicates in either engine', () => {
+test('real Playwright partitions preserve the 762-case union without duplicates in either engine', () => {
   const collect = (args) => {
     const result = spawnSync(process.execPath, [join(root, 'node_modules/playwright/cli.js'), ...args, '--list', '--reporter=json'],
       { cwd: root, encoding: 'utf8', timeout: 60000, env: { ...process.env, FIT_SCHEDULE_V2_VISUAL: '1' } })
@@ -103,7 +103,9 @@ test('real Playwright partitions preserve the 766-case union without duplicates 
   }
   for (const { project } of engines) {
     const full = collect(fitLimeArgs(project, 'full').args)
-    assert.equal(full.length, 766) // Audited splits: 743 - 2 editor chains + 12 routes + 1 save - 4 segment chains + 16 surfaces.
+    assert.equal(full.length, 762) // Previous 766 - 6 retired InBody scenarios + 2 measurement/history regressions.
+    assert.equal(full.filter(key => /Client Lime InBody disclosures|Client InBody card and history scope/.test(key)).length, 0)
+    for (const variant of ['lime', 'original']) assert.equal(full.filter(key => key.endsWith(`Client measurements retain history without retired InBody UI ${variant}`)).length, 1)
     for (const theme of ['light', 'dark']) for (const width of [390, 430]) {
       for (const route of ['/workouts/new', '/workouts/10000000-0000-4000-8000-000000000003/edit', '/workouts/10000000-0000-4000-8000-000000000003/history/fedb-barbell-squat']) {
         assert.equal(full.filter(key => key.endsWith(`Client Lime editor and exercise history ${theme} ${width} ${route}`)).length, 1)

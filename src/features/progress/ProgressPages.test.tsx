@@ -71,3 +71,16 @@ it('retains custom metric selection and management alongside the chart', async (
   await waitFor(() => expect(repository.setMetricArchived).toHaveBeenCalledWith(metric, true))
   expect(screen.getByLabelText('График замеров')).toBeVisible()
 })
+
+
+it('preserves stored body-composition data when editing without exposing retired InBody UI', async () => {
+  const historical = { ...entry, inBody: { schemaVersion: 1 as const, bodyFatPercent: 21, skeletalMuscleMassKg: 30 } }
+  repository.list.mockResolvedValue([historical])
+  const user = setup()
+  await user.click(await screen.findByRole('button', { name: /История/ }))
+  expect(screen.queryByText(/InBody/i)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Изменить' }))
+  fireEvent.change(screen.getByLabelText('Вес, кг'), { target: { value: '69' } })
+  await user.click(screen.getByRole('button', { name: 'Сохранить замер' }))
+  await waitFor(() => expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ id: entry.id, weightKg: 69, inBody: historical.inBody })))
+})

@@ -37,7 +37,6 @@ import { isFitLimeEnabled } from '../../app/fit-lime'
 import { isTrainerScheduleV2Enabled } from '../../app/trainer-schedule-v2'
 import { isTrainerFinancePilotEnabled } from '../../app/feature-flags'
 import { QuickStartWorkout } from '../workouts/QuickStartWorkout'
-import { InBodyProgressCard } from '../progress'
 import { NutritionSummary } from '../nutrition'
 import { EMPTY_ATHLETE_SPORT_PROFILE, SPORT_INTEREST_GROUPS, type AthleteSportProfile } from '../../shared/sport-interests'
 
@@ -479,7 +478,6 @@ export function ClientDetailPage() {
     clients: clientsRepository,
     invitations: invitationsRepository,
     workouts: workoutsRepository,
-    progress: progressRepository,
   } = useDataBackend()
   const { clientId = '' } = useParams(); const queryClient = useQueryClient()
   const { actor } = useAuth(); const navigate = useNavigate()
@@ -498,7 +496,6 @@ export function ClientDetailPage() {
   }, [clientId, navigate, query.data?.id])
   const stats = useQuery({ queryKey: ['client-stats', clientId, today], queryFn: () => workoutsRepository.clientStats(clientId, today) })
   const workouts = useQuery({ queryKey: ['workouts', clientId, 'upcoming'], queryFn: () => workoutsRepository.list(undefined, undefined, clientId) })
-  const progress = useQuery({ queryKey: ['progress', clientId], queryFn: () => progressRepository.list(clientId) })
   const upcoming = workouts.data ? splitClientWorkouts(workouts.data, today).upcoming : []
   const archive = useMutation({
     mutationFn: (client: Client) => clientsRepository.setArchived(client, !client.archivedAt),
@@ -549,8 +546,7 @@ export function ClientDetailPage() {
             : <><strong>{stats.data.completionPercent}%</strong><span>прошедших тренировок выполнено</span></>}</p>
         </div>}
       </section>
-      {progress.data && <InBodyProgressCard entries={progress.data} compact />}
-      <ClientDetailSourceState label="данные InBody" loading={progress.isLoading} error={progress.error} onRetry={() => void progress.refetch()} />
+
       {stats.data?.needsAttention && <p className="attention">Давно не тренировался</p>}
       </>}
       {actor?.role === 'trainer' && !query.data.archivedAt && <CorporateEmployeeMark key={query.data.id} clientId={query.data.id} />}
@@ -610,8 +606,7 @@ export function ClientDetailPage() {
             : <><strong>{stats.data.completionPercent}%</strong><span>прошедших тренировок выполнено</span></>}</p>
         </div>}
       </section>
-      {progress.data && <InBodyProgressCard entries={progress.data} compact />}
-      <ClientDetailSourceState label="данные InBody" loading={progress.isLoading} error={progress.error} onRetry={() => void progress.refetch()} />
+
       {stats.data?.needsAttention && <p className="attention">Давно не тренировался</p>}
       {query.data.hasAccount && !query.data.archivedAt && <NutritionSummary clientId={clientId} />}
       </details>}

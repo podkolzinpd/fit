@@ -19,7 +19,7 @@ const CONVERSATIONAL_NAVIGATION_INTENT = /(?:^|\s)(?:покажи|показат
 const APP_NAVIGATION_CONTEXT = /(?:^|\s)(?:в\s+(?:приложени\S*|fit|фит\S*)|раздел\S*|страниц\S*|экран\S*|вкладк\S*)(?:\s|$)/iu
 const ASSISTANT_ACTION_INTENT = /(?:^|\s)(?:(?:состав|созда|подготов)\S*\s+(?:мне\s+)?программ\S*|(?:сдела|подготов|сформир)\S*\s+(?:мне\s+)?(?:сводк\S*|анализ\S*))/iu
 const NAVIGATION_CATALOG_INTENT = /(?:какие|покажи|перечисли|назови)\s+(?:мне\s+)?(?:еще\s+)?(?:страниц|раздел|ссылк|функц)\S*|(?:страниц|раздел|ссылк|функц)\S*.{0,32}(?:можешь|умеешь).{0,24}(?:показ|откры|дать)|(?:что|куда).{0,24}(?:можешь|умеешь).{0,24}(?:откры|показ|перевести|провести)|(?:все|доступн\S*)\s+(?:страниц|раздел|ссылк|функц)\S*/iu
-const measurementAliases = [/\bзамер\S*/iu, /\bизмерени\S*/iu, /\bin\s*body\b/iu, /\bин\s*бод[иы]\b/iu, /\bинбад[иы]\b/iu, /\bсостав\S*\s+тел\S*/iu, /\bанализ\S*\s+тел\S*/iu, /\bраспечатк\S*\s+in\s*body\b/iu] as const
+const measurementAliases = [/\bзамер\S*/iu, /\bизмерени\S*/iu] as const
 
 const commonTargets: readonly NavigationTarget[] = [
   { label: 'Ассистент', path: '/assistant', aliases: [/\bассистент\S*/iu] },
@@ -31,7 +31,7 @@ const clientTargets: readonly NavigationTarget[] = [
   { label: 'ПРО-сводка прогресса', path: '/me/progress?view=pro', aliases: [/\b(?:продвинут\S*|подробн\S*|про[- ]?)\s*(?:сводк\S*|прогресс\S*)/iu, /\bсводк\S*\s+прогресс\S*\s+про\b/iu] },
   { label: 'Карта нагрузки', path: '/me/progress?view=pro&mapMode=load#body-map', aliases: [/\bкарт\S*\s+(?:нагруз\S*|тел\S*)/iu, /\bмышечн\S*\s+карт\S*/iu] },
   { label: 'Результаты по упражнениям', path: '/me/progress?view=pro&resultsOpen=1', aliases: [/\bрезультат\S*\s+(?:по\s+)?упражнен\S*/iu] },
-  { label: 'InBody и замеры', path: '/me/progress#measurements', aliases: measurementAliases },
+  { label: 'Замеры', path: '/me/progress#measurements', aliases: measurementAliases },
   { label: 'Прогресс', path: '/me/progress', aliases: [/\bпрогресс\S*/iu, /\bсводк\S*/iu, /\bии[- ]?анализ\S*/iu] },
   { label: 'Мои тренировки', path: '/me/workouts', aliases: [/\bмо[ия]\s+тренировк\S*/iu, /\bистори\S*\s+трениров\S*/iu, /\bпрошл\S*\s+трениров\S*/iu, /\bплан\S*\s+трениров\S*/iu] },
   { label: 'Записать тренировку', path: '/me?entry=workout', aliases: [/\b(?:созда|добав|запис|запиш|внес|сохран|нача)\S*\s+(?:мне\s+)?(?:выполненн\S*\s+|самостоятельн\S*\s+)?тренировк\S*/iu, /\bзапис\S*\s+результат\S*\s+тренировк\S*/iu] },
@@ -150,7 +150,7 @@ function trainerClientTarget(message: string, clients: readonly Client[]): Navig
   if (!client || !UUID.test(client.id)) return undefined
   const specific: readonly NavigationTarget[] = [
     { label: `ПРО-сводка · ${client.fullName}`, path: `/progress/${client.id}?view=pro`, aliases: clientTargets[0]!.aliases },
-    { label: `InBody и замеры · ${client.fullName}`, path: `/progress/${client.id}?view=measurements`, aliases: measurementAliases },
+    { label: `Замеры · ${client.fullName}`, path: `/progress/${client.id}?view=measurements`, aliases: measurementAliases },
     { label: `Прогресс · ${client.fullName}`, path: `/progress/${client.id}`, aliases: [/\bпрогресс\S*/iu, /\bсводк\S*/iu, /\bии[- ]?анализ\S*/iu] },
     { label: `Тренировки · ${client.fullName}`, path: `/clients/${client.id}/workouts`, aliases: [/\bтренировк\S*/iu, /\bистори\S*/iu] },
     { label: `Цель · ${client.fullName}`, path: `/clients/${client.id}/goal`, aliases: [/\bцел\S*/iu] },
