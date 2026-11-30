@@ -564,3 +564,49 @@ infra-пути shell helpers, а не только JS imports. Ограниче�
 Локально:22/22 archive/prepare/promote/release теста, workflow docs links,
 budgets и archive integrity прошли. Открыто: CI исправления, web/Android OTA
 readback и окончательное снятие OCR.
+
+## Итерация15 — 30.11.2026 — Codex / OpenAI — web/OTA и внешний readback
+
+PR2142/main584c730, CI46385770898 SUCCESS,34 успешных job и штатный skip миграций.
+Повторный web release46394522271 SUCCESS; публичный readback10:00UTC подтвердил
+точный SHA584c7304e5dc6f8561304daff73b8c610fdfce3b,3/3DNS и8/8HTTPS/API.
+Добавленный systemd unit устранил сбой активации; старые helper paths Cloud.ru
+не означают зависимости от удалённых ресурсов Cloud.ru.
+
+Android OTA46395755155 фактически опубликован на той же584c730. Внешне проверены
+подпись манифеста, подписанный ZIP18 019 636 байт, SHA256, native10 и отсутствие
+InBody в24 assets. Продуктовый результат/ограничения — в
+[журнале InBody](INBODY_PHOTO_IMPORT_2026-10-02.md#проверенный-продуктовый-выпуск--30112026).
+Последний hosted readback job упал: CLI использовал fetchLocalPublicHttps и
+обращался к127.0.0.1 GitHub runner вместо публичного Fit. Публикация на VM
+включала собственную успешную loopback/TLS проверку и не откатывалась.
+
+YC-OTA-HOSTED-READBACK-01: отдельный CLI readback использует штатный public fetch;
+publish() на VM сохраняет loopback с каноническим Host/SNI и проверкой сертификата.
+Нет переключения по окружению, fallback или снятия проверок. Новая регрессия
+запускает настоящий CLI с подписанной фикстурой: до исправления тот же ECONNREFUSED,
+после — успех и отказ для неправильного публичного cache header. Локально16 PASS,
+1 skip реального Nginx (обязателен в release build); реальный публичный readback
+исправленным CLI прошёл против скачанного exact584c730 artifact.
+Открыто: нормальный PR/CI и подтверждение следующего hosted workflow.
+
+Очистка cloud-brainbuster98 по отдельным подтверждениям: обе старые ВМ и их
+диски/IP удалены; контейнер SpeechKit и шесть прежних функций Fit удалены,
+кроме ещё выводимого InBody OCR. Удалены девять старых сервисных аккаунтов,
+два Lockbox secret без чтения payload, старая GitHub federation и все10images
+fit-relay-registry. Пустой registry остаётся: UI удаления упирается в billing.
+Удалены3подсети, teamspeak-sg,3пустые Backup policy и inactive snapshot schedule
+fd8n3l9msl05r53ju8v4; конечные списки подсетей/политик/расписаний пусты.
+
+Удаление сети enpvi5rn54h90hr277pa отдельно разрешено, но API вернул
+NetworkNotEmpty / HTTP400 (request4eca8cfc-1dc4-4db2-b8f9-168d90370068).
+Квоты всего облака:0подсетей, пользовательских SG, маршрутов, шлюзов/NAT,
+private endpoints и публичных IP;1сеть. Default SG не имеет привязок или
+отдельной команды удаления. Причина отказа не подтверждена. Cloud DNS показывает
+пустой экран без фильтра сервисных зон: отдельное удаление прежних автоматических
+зон не утверждаем. Подготовлен локальный текст для поддержки, не отправлен.
+
+Открыто: индивидуальные подтверждения OCR/его Vision SA и временной operator
+привязки ajepm2p5eilig2u7cguj. Штатная main привязка aje9r6f7l94bg1d4jf41
+сохраняется. Общие AI Studio dashboard и datalens-ai-studio-monitoring сохранены.
+DNS Cloud.ru остаётся до3декабря; суммарный billing организации не сверялся.

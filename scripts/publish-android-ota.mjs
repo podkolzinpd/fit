@@ -255,6 +255,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!['verify', 'publish', 'readback'].includes(mode) || !directory || !commit) throw new Error('Invalid OTA publisher invocation')
   const verified = await verifyOtaDirectory(directory, commit)
   if (mode === 'publish') await publish(verified, process.argv.includes('--new-native-apk'))
-  if (mode === 'readback') await readbackOta(verified, fetchLocalPublicHttps)
+  // This command also runs on GitHub-hosted runners; only publish() is VM-local.
+  if (mode === 'readback') await readbackOta(verified)
   console.log(`OTA ${mode} passed: source ${commit}; ABI ${verified.payload.abi}; sequence ${verified.payload.sequence}`)
 }
