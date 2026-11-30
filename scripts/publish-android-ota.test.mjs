@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign, createHash } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, stat, chmod } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, stat, chmod, copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { EventEmitter } from 'node:events'
@@ -9,6 +9,7 @@ import { createServer, request as httpsRequest } from 'node:https'
 import { execFileSync } from 'node:child_process'
 import { decodeSignedManifest, verifyOtaDirectory, installOtaArchive, activateOtaManifest, withOtaLocation, requireKnownNativeShell, requirePublishedApi, fetchLocalPublicHttps, verifyPublicArchive } from './publish-android-ota.mjs'
 import { signAndroidOtaManifest } from './package-android-ota.mjs'
+import { androidOtaPolicy } from './android-ota-contract.mjs'
 
 async function fixture(t) {
   const root = await mkdtemp('/private/tmp/fit-ota-publish-'.replace('/private/tmp', process.platform === 'darwin' ? '/private/tmp' : '/tmp'))
@@ -81,6 +82,52 @@ test('publisher refuses a symlink in the destination instead of escaping OTA sto
   await mkdir(target)
   await symlink(f.source, join(target, 'android'))
   await assert.rejects(installOtaArchive(await f.verified(), target), /UNSAFE/)
+})
+
+test('hosted CLI readback uses public HTTPS and still rejects incorrect public cache headers', async t => {
+  const f = await fixture(t)
+  const project = join(f.root, 'cli-project')
+  for (const directory of ['scripts', 'config', 'android/app']) {
+    await mkdir(join(project, directory), { recursive: true })
+  }
+  for (const file of ['publish-android-ota.mjs', 'android-ota-contract.mjs']) {
+    await copyFile(new URL(file, import.meta.url), join(project, 'scripts', file))
+  }
+  await writeFile(join(project, 'config/android-ota-public-key.pem'), f.policy.publicKey.export({ type: 'spki', format: 'pem' }))
+  await writeFile(join(project, 'package-lock.json'), JSON.stringify({ packages: {} }))
+  await writeFile(join(project, 'capacitor.config.ts'), 'export default {}\n')
+  await writeFile(join(project, 'android/app/build.gradle'), 'versionCode 5\n')
+  f.policy.abi = androidOtaPolicy(project).abi
+  f.payload.abi = f.policy.abi
+  await f.save()
+  const manifest = join(f.source, `android/alpha/${f.policy.abi}/latest.json`)
+  await mkdir(join(f.source, `android/alpha/${f.policy.abi}`), { recursive: true })
+  await copyFile(f.manifestPath, manifest)
+  const preload = join(project, 'public-fetch.mjs')
+  const publicManifestUrl = `${f.policy.origin}/mobile-updates/android/alpha/${f.policy.abi}/latest.json`
+  const fetchSource = cache => `
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.redirect, 'error');
+      calls++;
+      if (url === ${JSON.stringify(publicManifestUrl)}) return new Response(readFileSync(${JSON.stringify(manifest)}),
+        {headers:{'access-control-allow-origin':'https://localhost','cache-control':${JSON.stringify(cache)}}});
+      if (url === ${JSON.stringify(f.payload.release.url)}) return new Response(readFileSync(${JSON.stringify(f.archivePath)}));
+      assert.equal(url, 'https://fit-training.ru/mobile-updates/android/not-a-release');
+      return new Response('', {status:404});
+    };
+    process.on('exit', code => {if (code === 0) assert.equal(calls, 3)});
+  `
+  await writeFile(preload, fetchSource('no-store'))
+  const args = ['--import', preload, join(project, 'scripts/publish-android-ota.mjs'), 'readback', f.source, f.commit]
+  assert.match(execFileSync(process.execPath, args, { encoding: 'utf8', stdio: 'pipe' }), /OTA readback passed/)
+  await writeFile(preload, fetchSource('public'))
+  assert.throws(() => execFileSync(process.execPath, args, { encoding: 'utf8', stdio: 'pipe' }), error => {
+    assert.match(error.stderr, /OTA_PUBLIC_MANIFEST_MISMATCH/)
+    return true
+  })
 })
 
 test('Nginx integration preserves existing API/body streaming/TLS and is idempotent', async () => {

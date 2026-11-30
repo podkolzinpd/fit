@@ -171,7 +171,7 @@ export async function readbackOta(verified, fetcher = fetch) {
       || response.headers.get('cache-control') !== 'no-store'
       || !Buffer.from(await response.arrayBuffer()).equals(verified.manifest)) throw new Error('OTA_PUBLIC_MANIFEST_MISMATCH')
   await verifyPublicArchive(verified, fetcher)
-  const unknown = await fetcher(`${verified.policy.origin}/mobile-updates/android/not-a-release`, { signal: AbortSignal.timeout(15000) })
+  const unknown = await fetcher(`${verified.policy.origin}/mobile-updates/android/not-a-release`, { redirect: 'error', signal: AbortSignal.timeout(15000) })
   if (unknown.status !== 404) throw new Error('OTA_PUBLIC_UNKNOWN_PATH')
 }
 
@@ -255,6 +255,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!['verify', 'publish', 'readback'].includes(mode) || !directory || !commit) throw new Error('Invalid OTA publisher invocation')
   const verified = await verifyOtaDirectory(directory, commit)
   if (mode === 'publish') await publish(verified, process.argv.includes('--new-native-apk'))
-  if (mode === 'readback') await readbackOta(verified, fetchLocalPublicHttps)
+  // This command also runs on GitHub-hosted runners; only publish() is VM-local.
+  if (mode === 'readback') await readbackOta(verified)
   console.log(`OTA ${mode} passed: source ${commit}; ABI ${verified.payload.abi}; sequence ${verified.payload.sequence}`)
 }

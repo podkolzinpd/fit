@@ -1,5 +1,9 @@
 # InBody photo import
 
+> Статус30.11.2026: InBody убран из опубликованных web и текущего Android OTA.
+> Контракт ниже — история; сохранённые замеры не удаляются. Старый облачный
+> OCR-ресурс выводится отдельно; фактические проверки приведены в конце.
+
 ## Product contract
 
 On `/me/progress`, an authenticated client can take or select a photo of a printed InBody sheet. The browser re-encodes it to JPEG (maximum 2 MiB and 2400 px edge), the recognition function authorizes access to that client through the existing Fit stage API, and Yandex Vision OCR returns a structured draft. The source image and raw OCR text are not persisted.
@@ -75,3 +79,23 @@ CI объединённой версии выявил детерминирова
 включение/выключение Lime по классу оболочки; отдельный повтор — 2/2.
 Прежние локальные прогоны без этого флага не считались доказательством Lime.
 Выпуск ещё не выполнялся; Linux-эталон и полный CI проверяются повторно.
+
+### Проверенный продуктовый выпуск — 30.11.2026
+
+PR2140 и исправление пакета PR2142 слиты. Полные CI46373437805 и46385770898
+прошли; web release46394522271 SUCCESS. Публичные API/frontend подтверждены
+на584c7304e5dc6f8561304daff73b8c610fdfce3b:3/3DNS и8/8HTTPS/API.
+В активном /assets/index-D8jZweBq.js отсутствуют прежний OCR ID и элементы
+inbody-import, inbody-progress-card, inbody-details.
+
+OTA46395755155 опубликовал подписанный манифест той же584c730, sequence1796032902392,
+ABI ed8f6068086874b2919f5f793374d852cc5f7354293a789a56d2f8919dd21e38,
+native build10. Внешняя проверка: RSA манифеста и ZIP, SHA256,18 019 636 байт,
+24 JS/CSS/HTML assets без элементов InBody. Исправленный CLI также проверил
+точные публичные байты манифеста, CORS, no-store, ZIP и404 неизвестного пути.
+Физический телефон/OAuth/device OTA не проверялись; legacy APK9 feed сохранён.
+
+Workflow OTA завершился FAILURE на последней внешней проверке, уже после
+успешной публикации: hosted runner пытался читать собственный127.0.0.1:443.
+Исправление CLI readback и его CI/выпуск описаны в связанном журнале переноса.
+Старая OCR-функция и её Vision-аккаунт ещё ожидают отдельных подтверждений удаления.
