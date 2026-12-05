@@ -1,3 +1,4 @@
+import { readAccountDataSnapshot, AccountDataExportDeniedError } from '../account-data-export.js'
 import type { TrainerFinancePackage, TrainerFinanceClientBundle } from '../trainer-finance.js'
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3'
 import { DatabasePilotCustomExercisePhotos } from '../custom-exercise-photo.js'
@@ -593,6 +594,64 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
     let ownerPool: Pool | undefined
     let enrollmentPool: PgDatabasePool | undefined
     let runtimePool: PgDatabasePool | undefined
+
+    it('exports complete history, archive, goals and exact decimals with real RLS in one immutable snapshot', async () => {
+      if (!ownerPool || !runtimePool) throw new Error('Database not ready')
+      const athlete = randomUUID(), card = randomUUID(), foreignCard = randomUUID()
+      const goal = randomUUID(), exercise = randomUUID(), set = randomUUID()
+      const workoutIds = Array.from({ length: 103 }, () => randomUUID())
+      await ownerPool.query("insert into public.profiles(id,account_role) values($1,'client')", [athlete])
+      await ownerPool.query("insert into public.clients(id,trainer_id,auth_user_id,full_name,archived_at) values($1,$2,$3,'Synthetic export',now()),($4,$5,null,'Foreign export',null)", [card, ACTOR_ID, athlete, foreignCard, OUTSIDE_TRAINER_ID])
+      await ownerPool.query("insert into public.client_trainers(client_id,trainer_id,note) values($1,$2,'Private coach note')", [card, ACTOR_ID])
+      await ownerPool.query('insert into public.client_trainer_relationships(client_id,trainer_id,connected_by) values($1,$2,$3)', [card,ACTOR_ID,athlete])
+      await ownerPool.query("insert into public.workouts(id,trainer_id,client_id,created_by,workout_date,status,completed_at) select id,$1,$2,$1,current_date,'done',now() from unnest($3::uuid[]) id", [ACTOR_ID,card,workoutIds])
+      await ownerPool.query("insert into public.workout_exercises(id,trainer_id,client_id,workout_id,position,exercise_source,exercise_ref,exercise_name,muscle_group,input_kind) values($1,$2,$3,$4,0,'system','synthetic','Synthetic lift','legs','strength')", [exercise,ACTOR_ID,card,workoutIds[0]])
+      await ownerPool.query('insert into public.workout_sets(id,trainer_id,client_id,workout_exercise_id,position,plan_weight_kg,plan_reps,fact_weight_kg,fact_reps) values($1,$2,$3,$4,0,20.25,8,0,3)', [set,ACTOR_ID,card,exercise])
+      await ownerPool.query("insert into public.client_goals(id,trainer_id,client_id,created_by,title) values($1,$2,$3,$2,'Goal')", [goal,ACTOR_ID,card])
+      await ownerPool.query("insert into public.goal_stages(goal_id,trainer_id,client_id,created_by,title,starts_on,ends_on,position) select $1,$2,$3,$2,'Stage '||n,current_date,current_date+7,n from generate_series(0,1) n",[goal,ACTOR_ID,card])
+      await ownerPool.query("insert into public.goal_criteria(goal_id,trainer_id,client_id,created_by,metric,operation,target_value,unit,position) select $1,$2,$3,$2,'weight','decrease_to',70.125,'кг',n from generate_series(0,1) n",[goal,ACTOR_ID,card])
+      const connection = await runtimePool.connect()
+      try {
+        await connection.query('begin isolation level repeatable read read only')
+        await connection.query("select set_config('request.jwt.claim.sub',$1,true)",[athlete])
+        let changed = false
+        const snapshot = await readAccountDataSnapshot({ query: async <Row extends QueryResultRow>(sql: string, values?: readonly unknown[]) => {
+          const rows = await connection.query<Row>(sql,values)
+          if (sql.includes('from public.workouts record') && !changed) {
+            changed = true
+            await ownerPool!.query('update public.workout_sets set fact_reps=9 where id=$1',[set])
+          }
+          return rows
+        } }, card)
+        await connection.query('commit')
+        expect(changed).toBe(true)
+        expect(snapshot.counts.workouts).toBe(103)
+        expect(snapshot.counts.goal_stages).toBe(2)
+        expect(snapshot.counts.goal_criteria).toBe(2)
+        expect(snapshot.datasets.goal_criteria![0]).toMatchObject({ target_value: '70.125' })
+        expect(snapshot.datasets.workout_sets![0]).toMatchObject({ plan_weight_kg: '20.25', plan_reps: '8', fact_weight_kg: '0.00', fact_reps: '3', confirmed_at: null })
+        expect(snapshot.datasets.client_trainers).toEqual([])
+        expect(JSON.stringify(snapshot)).not.toContain('Private coach note')
+        expect(snapshot.datasets.clients!.map(row=>row.id)).toEqual([card])
+        const trainer = await withActorTransaction(runtimePool, ACTOR_ID, db=>readAccountDataSnapshot(db,card))
+        expect(trainer.counts.workouts).toBe(103)
+        expect(trainer.datasets.client_trainers![0]).toMatchObject({ note: 'Private coach note' })
+        await expect(withActorTransaction(runtimePool, athlete, db=>readAccountDataSnapshot(db,foreignCard))).rejects.toBeInstanceOf(AccountDataExportDeniedError)
+        expect((await ownerPool.query<{ fact_reps: number }>('select fact_reps from public.workout_sets where id=$1',[set])).rows[0]?.fact_reps).toBe(9)
+      } finally {
+        connection.release()
+        await ownerPool.query('delete from public.goal_criteria where goal_id=$1',[goal])
+        await ownerPool.query('delete from public.goal_stages where goal_id=$1',[goal])
+        await ownerPool.query('delete from public.client_goals where id=$1',[goal])
+        await ownerPool.query('delete from public.workout_sets where id=$1',[set])
+        await ownerPool.query('delete from public.workout_exercises where id=$1',[exercise])
+        await ownerPool.query('delete from public.workouts where client_id=$1',[card])
+        await ownerPool.query('delete from public.client_trainer_relationships where client_id=$1',[card])
+        await ownerPool.query('delete from public.client_trainers where client_id=$1',[card])
+        await ownerPool.query('delete from public.clients where id=any($1::uuid[])',[[card,foreignCard]])
+        await ownerPool.query('delete from public.profiles where id=$1',[athlete])
+      }
+    })
 
     it('corrects only opening finance balance with replay, ownership and preserved history', async () => {
       if (!ownerPool || !runtimePool) throw new Error('Database not ready')

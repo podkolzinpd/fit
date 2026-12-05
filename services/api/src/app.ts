@@ -1,3 +1,4 @@
+import { AccountDataExportDeniedError, type AccountDataExporter } from './account-data-export.js'
 import { readProfileWriteContext, registerCorporateProfileRoutes, type CorporateProfilesStore } from './corporate-profile.js'
 import { registerCorporateDutyRoutes, type CorporateDutiesService } from './corporate-duties.js'
 import { registerCorporatePersonalRoutes, type CorporatePersonalService } from './corporate-personal.js'
@@ -237,6 +238,7 @@ interface BuildAppOptions {
   pilotDomainWriter?: PilotDomainWriter
   pilotProfileReader?: PilotProfileReader
   pilotSessionIssuer?: PilotSessionIssuer
+  accountDataExporter?: AccountDataExporter
   pilotTrainingDataReader?: PilotTrainingDataReader
   clientWorkoutStatsReader?: ClientWorkoutStatsReader
   workoutHomeReader?: WorkoutHomeReader
@@ -1628,6 +1630,21 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
   })
 
+  app.get('/v1/data-export', async (request, reply) => {
+    reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
+    const session = readYandexActorSession(request.headers)
+    if (!session) return reply.code(401).send({ error: 'unauthorized' })
+    const query = request.query as { clientId?: unknown }
+    if (Object.keys(query).some(key => key !== 'clientId')
+      || (query.clientId !== undefined && (typeof query.clientId !== 'string' || !uuidPattern.test(query.clientId)))) {
+      return reply.code(400).send({ error: 'invalid_request' })
+    }
+    if (!options.accountDataExporter) return reply.code(503).send({ error: 'service_unavailable' })
+    return sendPilotCommand(reply,
+      () => options.accountDataExporter!.snapshot(session, query.clientId as string | undefined),
+      result => reply.header('content-disposition', 'attachment; filename="fit-data.json"').send(result))
+  })
+
   app.get('/v1/training-data', async (request, reply) => {
     const session = readYandexActorSession(request.headers)
     const query = request.query as {
@@ -1883,6 +1900,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         return reply.code(401).send({ error: 'unauthorized' })
       }
       if (error instanceof YandexAppSessionDeniedError) {
+        return reply.code(403).send({ error: 'action_not_allowed' })
+      }
+      if (error instanceof AccountDataExportDeniedError) {
         return reply.code(403).send({ error: 'action_not_allowed' })
       }
       if (error instanceof TrainerWorkspaceUnavailableError) {

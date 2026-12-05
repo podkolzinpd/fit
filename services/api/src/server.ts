@@ -1,3 +1,4 @@
+import { DatabaseAccountDataExporter } from './account-data-export.js'
 import { CorporateProfilesStore } from './corporate-profile.js'
 import { CorporateDutiesStore } from './corporate-duties.js'
 import { CorporatePersonalStore } from './corporate-personal.js'
@@ -301,6 +302,7 @@ const app = buildApp(
     ...(yandexNativeRegistrar === undefined ? {} : { yandexNativeRegistrar }),
     ...(yandexAuthHandoffService === undefined ? {} : { yandexAuthHandoffService }),
     yandexOnlyAuthEnabled,
+    ...(databasePool === undefined ? {} : { accountDataExporter: new DatabaseAccountDataExporter(databasePool) }),
     ...(pilotTrainingDataReader === undefined ? {} : { pilotTrainingDataReader }),
     ...(databasePool === undefined ? {} : { clientWorkoutStatsReader: new DatabaseClientWorkoutStatsReader(databasePool) }),
     ...(databasePool === undefined ? {} : { workoutHomeReader: new DatabaseWorkoutHomeReader(databasePool) }),
