@@ -4098,6 +4098,14 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
         expect(serializedClientFinance).toContain('"amountCents":1500000')
         expect(serializedClientFinance).not.toContain('Внутренняя заметка')
         expect(serializedClientFinance).not.toContain('Доплата')
+        const trainerExport = await withActorTransaction(runtimePool, ACTOR_ID, db => readAccountDataSnapshot(db, CLIENT_ID))
+        expect(trainerExport.datasets.finance_package_balances).toContainEqual(expect.objectContaining({ id: packageId, sessionsRemaining: 8, paidCents: 2500000, dueCents: 0 }))
+        expect(trainerExport.datasets.trainer_finance_payments).toHaveLength(2)
+        const athleteExport = await withActorTransaction(runtimePool, OTHER_ACTOR_ID, db => readAccountDataSnapshot(db, CLIENT_ID))
+        expect(athleteExport.datasets.trainer_finance_payments).toBeUndefined()
+        expect(JSON.stringify(athleteExport)).not.toContain('Внутренняя заметка')
+        expect(JSON.stringify(athleteExport)).not.toContain('Доплата')
+
 
         const unrelatedClient = await withActorTransaction(runtimePool, LINK_ACTOR_ID, (client) =>
           client.query<JsonResultRow>('select public.list_client_finance_self_v2() as result'))
