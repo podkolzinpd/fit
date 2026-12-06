@@ -93,6 +93,11 @@ export async function nativeSignIn(page: Page, key = 'trainer', role: 'trainer' 
   await page.goto('/auth')
 }
 
+/** Enable the released Lime presentation inside this test's isolated database. */
+export async function nativeEnableLime(): Promise<void> {
+  await fixtureRequest('lime', {})
+}
+
 export async function nativeRegister(page: Page, values: { key: string; firstName: string; role?: 'trainer' | 'client' }): Promise<void> {
   await nativeSignIn(page, values.key, values.role ?? 'trainer', values.firstName)
 }
