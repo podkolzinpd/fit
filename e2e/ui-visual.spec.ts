@@ -2575,11 +2575,11 @@ test('trainer key routes keep their visual baselines', async ({ page }, testInfo
       && (map.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING))
   })).resolves.toBe(true)
   // The figure/list snapshot needs comparable workouts. Restore the original
-  // seed before the separate full-page and narrative baselines: adding raw
-  // facts there intentionally deduplicates narrative sections.
-  for (const pattern of [
-    '**/v1/clients/*/training-summaries', '**/v1/training-data?*',
-  ]) await page.unroute(pattern)
+  // workout seed before the separate full-page/narrative baselines: raw facts
+  // intentionally deduplicate narrative sections. Keep summary dates pinned
+  // to the installed browser clock for this entire scenario; restoring the
+  // server's current-date summaries can put the previous range after today+45.
+  await page.unroute('**/v1/training-data?*')
   await gotoStable(page, `/progress/${demoClientId}`)
   await expect(page.locator('.client-progress-main-now')).toBeVisible()
   await expect(page.getByText(/AI-анализ/)).toHaveCount(0)
