@@ -146,6 +146,23 @@ VM bundle с API image ограничен256MiB.10 guard tests, changed lint PAS
 Дальше: завершение текущего CI, новый exact-source полный CI после исправлений,
 штатный merge/actual-main CI и выпуск. PG success не означает весь CI green.
 
+## Итерация 3b — 2026-12-06 — Codex / OpenAI
+
+Source13ad9815/current CI47597924998: visual job145920307820 не дошёл до теста,
+скачивание pinned mcr.microsoft.com/playwright:v1.61.1-noble оборвалось TCP
+connection reset by peer. Лог сохранён; остальные активные job не прерываются.
+Независимая локальная проверка exact source воспроизвела дополнительную ошибку
+fixture: первоначальная нормализация приравняла периоды1/3/6месяцев, из-за чего
+выбирался иной narrative и не было ожидаемого раздела «Почему». Исправлена
+только нормализация: календарная длина каждого периода сохраняется, конец
+привязан к установленным16августа. Все assertions/эталоны/таймауты сохранены.
+Локальный исходный trainer key routes visual scenario PASS7.6s (сам test4.8s),0retry, включая
+расписание, карту тела, progress/замеры и подробный анализ. API build/lint PASS.
+Vite serving разрешает существующий shared node_modules только во временном
+локальном config; source/prod config/node_modules не менялись.
+Это подготовленный следующий source, не доказательство завершения текущего CI.
+Отправка после безопасного окончания текущего запуска; новый полный exact CI.
+
 ## Итерация 4 — 2026-12-06 — Codex / OpenAI
 
 PR2 / EXP201–206: CSV UTF-8 BOM, реальный XLSX/OOXML, ZIP с исходным JSON,
