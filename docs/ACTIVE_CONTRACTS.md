@@ -263,3 +263,7 @@ deletion preflight, roster и push сохранены. [Решение](design/S
 
 29.11 — INBODY-RETIRE-01:30.11 UI и OCR-вызовы убраны из web и актуального Android OTA;
 старые данные замеров сохраняются. Облачный вывод и [проверенный выпуск](design/INBODY_PHOTO_IMPORT_2026-10-02.md#вывод-inbody--29112026).
+
+06.12 — [EXP101–506, пять PR полного экспорта обеим ролям и Hevy](design/FIT_DATA_EXPORT_AND_HEVY_MIGRATION_20261206.md):
+read-only/RLS, все доступные даты/архив/цели и подцели/финансы; CSV/XLSX/JSON.
+Универсальный архив независимо от внешнего импорта; shutdown отдельно.

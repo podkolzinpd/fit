@@ -94,7 +94,9 @@ describe.skipIf(!source)('corporate duties native PostgreSQL17/RLS',()=>{
  })
  it('separates open and >24h anomalies, accepts only reasoned admin confirmation',async()=>{
   const d=await interval('2026-11-01T00:00:00Z','2026-11-02T01:00:00Z');await cmd()
-  expect(await stats()).toMatchObject({seconds:0,days:0,completed:0,open:1,review:1})
+  expect(await stats()).toMatchObject({seconds:0,days:0,completed:0,review:1})
+  const {rows:[window]}=await pool.query<{today:string;tomorrow:string}>("select (now() at time zone 'Europe/Moscow')::date::text today, ((now() at time zone 'Europe/Moscow')::date+1)::text tomorrow")
+  expect(await stats(admin,window!.today,window!.tomorrow)).toMatchObject({open:1})
   await expect(cmd(coach,'confirm',d.id,d.version,null,null,null,'Reason')).rejects.toMatchObject({code:'PT403'})
   await expect(cmd(admin,'confirm',d.id,d.version,null,null,null,' ')).rejects.toMatchObject({code:'PT422'})
   await cmd(admin,'confirm',d.id,d.version,null,null,null,'Confirmed actual interval')
