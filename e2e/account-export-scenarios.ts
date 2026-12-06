@@ -23,7 +23,7 @@ export function accountExportScenarios() {
     expect(source.counts.workouts).toBeGreaterThan(0)
     await page.goto(role === 'trainer' ? '/profile/settings?section=account' : '/me/settings')
     await page.getByText('Выгрузить мои данные', { exact: true }).click()
-    const pendingResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/v1/data-export'
+    const pendingResponse = page.waitForResponse(response => new URL(response.url()).pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export'
       && new URL(response.url()).searchParams.get('format') === 'zip')
     await page.getByRole('button', { name: 'Подготовить архив' }).click()
     const response = await pendingResponse
@@ -57,7 +57,7 @@ export function accountExportScenarios() {
     await page.getByText('Выгрузить мои данные', { exact: true }).click()
     await page.getByRole('combobox', { name: 'Что выгрузить', exact: true }).selectOption('client')
     await page.getByRole('combobox', { name: 'Клиент', exact: true }).selectOption(selected.id)
-    const pending = page.waitForResponse(result => new URL(result.url()).pathname === '/v1/data-export'
+    const pending = page.waitForResponse(result => new URL(result.url()).pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export'
       && new URL(result.url()).searchParams.get('clientId') === selected.id)
     await page.getByRole('button', { name: 'Подготовить архив' }).click()
     expect((await pending).status()).toBe(200)

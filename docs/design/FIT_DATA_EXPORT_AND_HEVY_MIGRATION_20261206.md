@@ -289,3 +289,17 @@ settings; причина прежнего закрытия без failure trace 
 факт20.25/10 в каждом.3 PNG byte-identical ранее просмотренным, новый client
 Chromium PNG просмотрен. Product-toggle/таймауты/assertions не менялись.
 Проверка настоящего S3 для этого формата не заявляется; ограничения прежние.
+
+Дополнение итерации6 — приёмочный driver для настоящего web/signedZIP:
+production-подобная сборка с каноническим API /api прошла6cases49.7s,0retry.
+Actual bundle bytes обслуживаются отдельным read-only loopback сервером;
+всё бизнес-API proxy направляет в изолированную native fixture PostgreSQL,
+внешние адреса/ServiceWorker заблокированы. Первоначальный driver ошибся:
+Playwright запрещает continue HTTPS→HTTP, это подтверждено trace. Применяется
+fetch к loopback с maxRedirects0 + fulfill, без запроса production-аккаунта.
+E2E predicate теперь учитывает штатный /api/v1 путь, endpoint/query/assertions
+прежние. Исправлен только test driver; source API/front runtime не менялся.
+Driver .ts живёт в outputs в собственном ESM-контексте; runtime dependencies,
+production config и shared node_modules не изменены. Это проверка подготовки
+приёмки, а не утверждение фактического выпуска. После выпуска оба реальных
+артефакта проходят тот же driver и отдельный полный manifest/API/RSA/readback.
