@@ -39,7 +39,7 @@ export async function readAccountExportFinance(client: DatabaseClient, role: 'tr
     const [row] = await client.query<{ result: ExportRecord }>('select public.list_trainer_finance_client_v2($1) as result', [id])
     if (!row?.result || row.result.clientId !== id || !Array.isArray(row.result.packages)) throw new Error('Finance balance export incomplete')
     result.finance_balances.push({ id, ...row.result })
-    for (const value of row.result.packages) {
+    for (const value of row.result.packages as unknown[]) {
       if (!value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'string') throw new Error('Finance package balance incomplete')
       result.finance_package_balances.push({ clientId: id, ...value })
     }

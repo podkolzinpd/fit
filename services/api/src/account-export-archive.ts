@@ -144,6 +144,43 @@ export async function buildAccountArchive(snapshot: AccountDataSnapshot, media?:
     }
   }
   files.push({ name: 'fit-data.xlsx', bytes: exportWorkbook(sheets) })
+  if (snapshot.role === 'trainer' && snapshot.clientId === null) {
+    const ids = new Set<string>()
+    for (const [name, rows] of Object.entries(snapshot.datasets)) for (const row of rows) {
+      const id = name === 'clients' ? row.id : row.client_id ?? row.clientId
+      if (typeof id === 'string') ids.add(id)
+    }
+    const index: ExportRecord[] = []
+    for (const id of [...ids].sort()) {
+      const own = snapshot.datasets.clients?.find(row => row.id === id)
+      const balance = snapshot.datasets.finance_balances?.find(row => row.clientId === id)
+      const name = own?.full_name ?? balance?.clientName ?? 'Историческая карточка'
+      const child: AccountDataSnapshot = { ...snapshot, clientId: id, datasets: {}, counts: {} }
+      const childSheets: Array<{ name: string; rows: ExportRecord[] }> = []
+      for (const [dataset, rows] of Object.entries(snapshot.datasets)) {
+        const filtered = rows.filter(row => (dataset === 'clients' ? row.id : row.client_id ?? row.clientId) === id)
+        if (!filtered.length) continue
+        child.datasets[dataset] = filtered; child.counts[dataset] = filtered.length
+        for (let offset = 0; offset < filtered.length; offset += ROWS_PER_PART) {
+          const part = filtered.slice(offset, offset + ROWS_PER_PART), partName = `${dataset}_${1 + offset / ROWS_PER_PART}`
+          files.push({ name: `clients/${id}/csv/${partName}.csv`, bytes: exportCsv(part) })
+          childSheets.push({ name: partName, rows: part })
+        }
+      }
+      index.push({ client_id: id, name, workouts: child.counts.workouts ?? 0 })
+      files.push({ name: `clients/${id}/data.json`, bytes: Buffer.from(JSON.stringify(child)) })
+      files.push({ name: `clients/${id}/fit-data.xlsx`, bytes: exportWorkbook(childSheets) })
+      files.push({ name: `clients/${id}/README.txt`, bytes: Buffer.from('Приватный архив тренера по одному клиенту. Может содержать личные заметки и финансовые комментарии. Не пересылайте целиком. Изображения находятся в общей папке media. Полный manifest находится в корне архива.') })
+    }
+    files.push({ name: 'clients/index.csv', bytes: exportCsv(index) })
+    const actorId = snapshot.datasets.profiles?.[0]?.id
+    const library = {
+      workout_templates: snapshot.datasets.workout_templates ?? [],
+      custom_exercises: (snapshot.datasets.custom_exercises ?? []).filter(row => typeof actorId === 'string' && (row.created_by === actorId || (!row.created_by && row.trainer_id === actorId))),
+    }
+    files.push({ name: 'library/data.json', bytes: Buffer.from(JSON.stringify(library)) })
+  }
+
   const include = async (namespace: MediaNamespace, path: unknown, expectedHash: unknown, expectedSize: unknown, name: string) => {
     if (typeof path !== 'string' || typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHash) || !Number.isSafeInteger(Number(expectedSize)) || !media) throw new Error('Export media metadata unavailable')
     const bytes = await media.read(namespace, path)

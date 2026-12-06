@@ -140,6 +140,8 @@ try {
       mediaObjects.set(key, { bytes: Buffer.from(bytes), contentType })
     },
   }
+  const { DatabaseAccountDataExporter } = await nativeModule('account-data-export')
+  options.accountDataExporter = new DatabaseAccountDataExporter(runtime, storage)
   const { YandexChatMediaStore } = await nativeModule('object-storage-media')
   options.chatMediaStore = new YandexChatMediaStore(storage)
   const { DatabasePilotTrainerProfiles } = await nativeModule('trainer-profile')

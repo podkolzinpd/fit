@@ -1630,6 +1630,16 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
   })
 
+  app.get('/v1/data-export/clients', async (request, reply) => {
+    reply.header('cache-control', 'no-store')
+    const session = readYandexActorSession(request.headers)
+    if (!session) return reply.code(401).send({ error: 'unauthorized' })
+    if (Object.keys(request.query as object).length) return reply.code(400).send({ error: 'invalid_request' })
+    const exporter = options.accountDataExporter
+    if (!exporter?.clientOptions) return reply.code(503).send({ error: 'service_unavailable' })
+    return sendPilotCommand(reply, () => exporter.clientOptions!(session), clients => reply.send({ clients }))
+  })
+
   app.get('/v1/data-export', async (request, reply) => {
     reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff')
     const session = readYandexActorSession(request.headers)
