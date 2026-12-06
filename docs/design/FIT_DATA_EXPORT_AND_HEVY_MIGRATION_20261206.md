@@ -156,7 +156,7 @@ fixture: первоначальная нормализация приравня�
 выбирался иной narrative и не было ожидаемого раздела «Почему». Исправлена
 только нормализация: календарная длина каждого периода сохраняется, конец
 привязан к установленным16августа. Все assertions/эталоны/таймауты сохранены.
-Локальный исходный trainer key routes visual scenario PASS8.5s,0retry, включая
+Локальный исходный trainer key routes visual scenario PASS7.6s (сам test4.8s),0retry, включая
 расписание, карту тела, progress/замеры и подробный анализ. API build/lint PASS.
 Vite serving разрешает существующий shared node_modules только во временном
 локальном config; source/prod config/node_modules не менялись.
