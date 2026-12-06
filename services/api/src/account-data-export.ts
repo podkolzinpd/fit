@@ -1,3 +1,5 @@
+import { buildAccountArchive } from './account-export-archive.js'
+import type { MediaObjectStorage } from './object-storage-media.js'
 import type { DatabaseClient, DatabasePool } from './db/types.js'
 import { withYandexActorSession, type YandexActorSessionInput } from './yandex-actor-session.js'
 
@@ -14,6 +16,7 @@ export interface AccountDataSnapshot {
 }
 export interface AccountDataExporter {
   snapshot(session: YandexActorSessionInput, clientId?: string): Promise<AccountDataSnapshot>
+  archive?(session: YandexActorSessionInput, clientId?: string): Promise<Buffer>
 }
 export class AccountDataExportDeniedError extends Error {}
 
@@ -38,6 +41,8 @@ const datasets = [
   ['workout_templates', 'id trainer_id name notes exercises archived_at version created_at updated_at', 'trainer_id = auth.uid()', null],
   ['favorite_workouts', 'id client_id title exercises created_at version', 'client_id = auth.uid()', null],
   ['athlete_sport_profiles', 'profile_id sports bio created_at updated_at', 'profile_id = auth.uid()', null],
+  ['client_training_summaries', 'id trainer_id client_id period_start period_end summary trainer_summary client_summary display_metrics generated_at version created_at updated_at', 'trainer_id = auth.uid()', 'client_id'],
+  ['client_published_training_summaries', 'id source_summary_id trainer_id client_id period_start period_end summary display_metrics generated_at published_at published_by created_at updated_at', 'true', 'client_id'],
 ] as const
 
 function assertUnique(rows: ExportRecord[], key: string, dataset: string) {
@@ -106,7 +111,10 @@ export async function readAccountDataSnapshot(
 }
 
 export class DatabaseAccountDataExporter implements AccountDataExporter {
-  constructor(private readonly pool: DatabasePool) {}
+  constructor(private readonly pool: DatabasePool, private readonly media?: MediaObjectStorage) {}
+  async archive(session: YandexActorSessionInput, clientId?: string): Promise<Buffer> {
+    return buildAccountArchive(await this.snapshot(session, clientId), this.media)
+  }
   snapshot(session: YandexActorSessionInput, clientId?: string): Promise<AccountDataSnapshot> {
     return withYandexActorSession(this.pool, session,
       client => readAccountDataSnapshot(client, clientId), 'read-only-snapshot')
