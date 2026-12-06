@@ -15,7 +15,9 @@ export interface AccountDataSnapshot {
   counts: Record<string, number>
   limitations: string[]
 }
+export interface ExportClientOption { id: string; name: string; archived: boolean; historical: boolean }
 export interface AccountDataExporter {
+  clientOptions?(session: YandexActorSessionInput): Promise<ExportClientOption[]>
   snapshot(session: YandexActorSessionInput, clientId?: string): Promise<AccountDataSnapshot>
   archive?(session: YandexActorSessionInput, clientId?: string): Promise<Buffer>
 }
@@ -118,8 +120,30 @@ export async function readAccountDataSnapshot(
   return result
 }
 
+export async function readExportClientOptions(client: DatabaseClient): Promise<ExportClientOption[]> {
+  const [actor] = await client.query<{ role: string }>('select account_role as role from public.profiles where id = auth.uid()')
+  if (actor?.role !== 'trainer') throw new AccountDataExportDeniedError()
+  const roster = await client.query<ExportClientOption>(`select id, full_name as name, false as archived, false as historical
+    from public.list_client_overviews(false)
+    union all select id, full_name as name, true as archived, false as historical
+    from public.list_client_overviews(true)`)
+  const result = new Map(roster.map(row => [row.id, row]))
+  const historical = await client.query<{ client_id: string }>(`select client_id from public.trainer_finance_packages where trainer_id = auth.uid()
+    union select client_id from public.trainer_finance_sessions where trainer_id = auth.uid()`)
+  for (const { client_id: id } of historical) {
+    if (result.has(id)) continue
+    const [row] = await client.query<{ result: ExportRecord }>('select public.list_trainer_finance_client_v2($1) as result', [id])
+    if (row?.result?.clientId !== id) throw new Error('Export client history incomplete')
+    result.set(id, { id, name: typeof row.result.clientName === 'string' ? row.result.clientName : 'Историческая карточка', archived: true, historical: true })
+  }
+  return [...result.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id))
+}
+
 export class DatabaseAccountDataExporter implements AccountDataExporter {
   constructor(private readonly pool: DatabasePool, private readonly media?: MediaObjectStorage) {}
+  clientOptions(session: YandexActorSessionInput): Promise<ExportClientOption[]> {
+    return withYandexActorSession(this.pool, session, readExportClientOptions, 'read-only-snapshot')
+  }
   async archive(session: YandexActorSessionInput, clientId?: string): Promise<Buffer> {
     return buildAccountArchive(await this.snapshot(session, clientId), this.media)
   }

@@ -1,3 +1,4 @@
+import { DataExportSection } from './DataExportSection'
 import { useMutation } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent, type PropsWithChildren } from 'react'
 import { useAuth } from '../../app/auth-context'
@@ -63,5 +64,6 @@ export function AccountSettingsCard() {
       <div className="actions"><button type="button" className="secondary" disabled={update.isPending} onClick={cancel}>Отмена</button><button className="primary" disabled={update.isPending}>Сохранить</button></div>
     </form>}
     {saved && <SaveStatus status="saved" />}
+    <DataExportSection key={actor.userId} actorId={actor.userId} role={actor.kind} />
   </div>
 }
