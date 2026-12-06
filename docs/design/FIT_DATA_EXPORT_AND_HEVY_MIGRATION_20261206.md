@@ -128,6 +128,41 @@ build/typecheck/lint/policy. SourceCI47582546012 attempt1 FAILURE; сохран�
 Причина visual ещё не доказана; проверки/басelines не ослаблялись, слепого
 повтора не было. Новый source получает полный CI.
 
+## Итерация 3a — 2026-12-06 — Codex / OpenAI
+
+Source78e8998f: обязательный PostgreSQL17/RLS gate SUCCESS; прежняя ошибка
+удержания connection устранена. Общий CI47593257321 ещё выполняется, новая
+отправка до его завершения не делается. Завершившийся auth4/4 подтвердил
+неполучение прежнего published-font artifact, а не отказ функции экспорта.
+Точный trace visual: browser clock16августа, восстановленный server summary
+6ноября–5декабря; запрос from7октября > to30сентября получил400. Принимаемый
+trainer-progress PNG просмотрен. Сценарий сохраняет pinned summary до конца,
+возвращает только исходные workout facts; assertions/baselines неизменны.
+Резерв шрифтов использует также текущий официальный release-yandex-vm main,
+тот же verified frontend JSON/commit/font SHA256. Legacy100MiB bound сохранён;
+VM bundle с API image ограничен256MiB.10 guard tests, changed lint PASS;
+реальное получение обоих approved fonts из published584c7304 PASS. Никакой
+новый runtime release/запуск для наполнения артефактов не создавался.
+Дальше: завершение текущего CI, новый exact-source полный CI после исправлений,
+штатный merge/actual-main CI и выпуск. PG success не означает весь CI green.
+
+## Итерация 3b — 2026-12-06 — Codex / OpenAI
+
+Source13ad9815/current CI47597924998: visual job145920307820 не дошёл до теста,
+скачивание pinned mcr.microsoft.com/playwright:v1.61.1-noble оборвалось TCP
+connection reset by peer. Лог сохранён; остальные активные job не прерываются.
+Независимая локальная проверка exact source воспроизвела дополнительную ошибку
+fixture: первоначальная нормализация приравняла периоды1/3/6месяцев, из-за чего
+выбирался иной narrative и не было ожидаемого раздела «Почему». Исправлена
+только нормализация: календарная длина каждого периода сохраняется, конец
+привязан к установленным16августа. Все assertions/эталоны/таймауты сохранены.
+Локальный исходный trainer key routes visual scenario PASS8.5s,0retry, включая
+расписание, карту тела, progress/замеры и подробный анализ. API build/lint PASS.
+Vite serving разрешает существующий shared node_modules только во временном
+локальном config; source/prod config/node_modules не менялись.
+Это подготовленный следующий source, не доказательство завершения текущего CI.
+Отправка после безопасного окончания текущего запуска; новый полный exact CI.
+
 ## Итерация 4 — 2026-12-06 — Codex / OpenAI
 
 PR2 / EXP201–206: CSV UTF-8 BOM, реальный XLSX/OOXML, ZIP с исходным JSON,
