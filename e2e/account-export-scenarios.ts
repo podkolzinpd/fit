@@ -39,12 +39,14 @@ export function accountExportScenarios() {
     expect(response.status).toBe(200)
     const options = await response.json() as { clients: { id: string }[] }
     expect(options.clients.length).toBeGreaterThan(0)
+    const selected = options.clients[0]
+    if (!selected) throw new Error('Synthetic trainer has no authorized export client')
     await page.goto('/profile/settings?section=account')
     await page.getByText('Выгрузить мои данные', { exact: true }).click()
     await page.getByLabel('Что выгрузить', { exact: true }).selectOption('client')
-    await page.getByLabel('Клиент', { exact: true }).selectOption(options.clients[0].id)
+    await page.getByLabel('Клиент', { exact: true }).selectOption(selected.id)
     const pending = page.waitForResponse(result => new URL(result.url()).pathname === '/v1/data-export'
-      && new URL(result.url()).searchParams.get('clientId') === options.clients[0].id)
+      && new URL(result.url()).searchParams.get('clientId') === selected.id)
     await page.getByRole('button', { name: 'Подготовить архив' }).click()
     expect((await pending).status()).toBe(200)
     await expect(page.getByRole('link', { name: 'Скачать архив', exact: true })).toBeVisible()
