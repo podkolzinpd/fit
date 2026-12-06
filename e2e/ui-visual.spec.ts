@@ -2548,7 +2548,13 @@ test('trainer key routes keep their visual baselines', async ({ page }, testInfo
     // the established narrative, goal, or other summary fields.
     const response = await nativeRouteFetch(route)
     const { summaries: rows } = await response.json() as { summaries: Record<string, unknown>[] }
-    await route.fulfill({ json: { summaries: rows.map(row => ({ ...row, period_start: '2026-07-17', period_end: '2026-08-16' })) } })
+    const pinned = rows.map(row => {
+      const start = new Date(String(row.period_start)), end = new Date(String(row.period_end))
+      const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth()
+      if (![1, 3, 6].includes(months)) throw new Error('Unexpected native summary fixture period')
+      return { ...row, period_start: new Date(Date.UTC(2026, 7 - months, 17)).toISOString().slice(0, 10), period_end: '2026-08-16' }
+    })
+    await route.fulfill({ json: { summaries: pinned } })
   })
   await gotoStable(page, `/progress/${demoClientId}`)
   await expect(page.getByRole('heading', { name: 'Прогресс', exact: true })).toBeVisible()

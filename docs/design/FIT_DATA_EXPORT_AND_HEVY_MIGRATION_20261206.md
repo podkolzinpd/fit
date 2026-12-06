@@ -146,6 +146,23 @@ VM bundle с API image ограничен256MiB.10 guard tests, changed lint PAS
 Дальше: завершение текущего CI, новый exact-source полный CI после исправлений,
 штатный merge/actual-main CI и выпуск. PG success не означает весь CI green.
 
+## Итерация 3b — 2026-12-06 — Codex / OpenAI
+
+Source13ad9815/current CI47597924998: visual job145920307820 не дошёл до теста,
+скачивание pinned mcr.microsoft.com/playwright:v1.61.1-noble оборвалось TCP
+connection reset by peer. Лог сохранён; остальные активные job не прерываются.
+Независимая локальная проверка exact source воспроизвела дополнительную ошибку
+fixture: первоначальная нормализация приравняла периоды1/3/6месяцев, из-за чего
+выбирался иной narrative и не было ожидаемого раздела «Почему». Исправлена
+только нормализация: календарная длина каждого периода сохраняется, конец
+привязан к установленным16августа. Все assertions/эталоны/таймауты сохранены.
+Локальный исходный trainer key routes visual scenario PASS7.6s (сам test4.8s),0retry, включая
+расписание, карту тела, progress/замеры и подробный анализ. API build/lint PASS.
+Vite serving разрешает существующий shared node_modules только во временном
+локальном config; source/prod config/node_modules не менялись.
+Это подготовленный следующий source, не доказательство завершения текущего CI.
+Отправка после безопасного окончания текущего запуска; новый полный exact CI.
+
 ## Итерация 4 — 2026-12-06 — Codex / OpenAI
 
 PR2 / EXP201–206: CSV UTF-8 BOM, реальный XLSX/OOXML, ZIP с исходным JSON,
@@ -231,3 +248,20 @@ lint/typecheck/build/policy.424 PG tests штатно skip без TEST_DATABASE_
 не сбрасываются. Фактический browser/PG gate остаётся обязательным в CI.
 Подготовленные исправления CI из2144 включены обычным merge с сохранением
 обеих сторон журнала. Старые активные CI не отменялись.
+
+Фактическая локальная приёмка итерации6: изолированная pinned PG17 запущена
+с отдельным временным vfs graphroot; повреждённый общий overlay не изменялся.
+Шесть Chromium/WebKit cases PASS15.2s плюс три desktop-dark PASS7.3s,0retry.
+Обе роли сохраняют реальные API ZIP; SHA256 совпадает с ответом. Четыре
+сохранённых файла независимо прочитаны Python ZIP/CRC: manifest SHA256/size,
+counts, XLSX container и точные fact20.25/10 PASS. Все6 итоговых PNG просмотрены.
+После просмотра добавлены только scoped отступы/стили полей и download button;
+новый прогон отражает эти стили. Full actor/RLS PG suite190 PASS/1 штатный S3
+skip без TEST_CUSTOM_PHOTO_S3_ENDPOINT; включает собственный105workout snapshot
+и canonical finance export assertions. Это local synthetic proof, не production.
+Новые тесты исходно не создали workout fixture и ожидали200 вместо штатного201;
+подготовка исправлена через прежний изолированный saveCompleted API. Выбор
+select идёт по точному accessible role/name. Бизнес-код не подменялся моками.
+Итоговые12 targeted frontend tests, changed lint, root typecheck/build PASS.
+Открыто: CI старого2147head ещё активен; final source не отправляется до его
+завершения. Физические телефоны/native WebView/Hevy import не проверены.
