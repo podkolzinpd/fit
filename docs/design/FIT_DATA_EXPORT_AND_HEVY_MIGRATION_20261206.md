@@ -221,3 +221,13 @@ metadata явная, неполный список не считается го�
 Полный check выявил строгий lint на сужение unknown canonical package payload
 в PR3: исправлено53473149 только TypeScript narrowing, без runtime изменения.
 Ранее указанный targeted lint не заменяет этот фактический полный результат.
+
+Дополнение итерации6: полный local check PASS:3217 frontend/1604 API tests,
+lint/typecheck/build/policy.424 PG tests штатно skip без TEST_DATABASE_URL;
+это не PG evidence. Шесть E2E Chromium/WebKit теперь используют настоящий
+изолированный API/PG exporter, проверяют обе роли/выбор клиента, сохранение
+точных серверных ZIP bytes через SHA256; список тестов/lint/API build PASS.
+Локальный Podman возвращает overlay readlink invalid argument; чужие среды
+не сбрасываются. Фактический browser/PG gate остаётся обязательным в CI.
+Подготовленные исправления CI из2144 включены обычным merge с сохранением
+обеих сторон журнала. Старые активные CI не отменялись.
