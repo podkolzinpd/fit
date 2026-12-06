@@ -127,3 +127,21 @@ build/typecheck/lint/policy. SourceCI47582546012 attempt1 FAILURE; сохран�
 истёк; visual trainer1440 получил error-state прогресса/малые retry targets.
 Причина visual ещё не доказана; проверки/басelines не ослаблялись, слепого
 повтора не было. Новый source получает полный CI.
+
+## Итерация 3a — 2026-12-06 — Codex / OpenAI
+
+Source78e8998f: обязательный PostgreSQL17/RLS gate SUCCESS; прежняя ошибка
+удержания connection устранена. Общий CI47593257321 ещё выполняется, новая
+отправка до его завершения не делается. Завершившийся auth4/4 подтвердил
+неполучение прежнего published-font artifact, а не отказ функции экспорта.
+Точный trace visual: browser clock16августа, восстановленный server summary
+6ноября–5декабря; запрос from7октября > to30сентября получил400. Принимаемый
+trainer-progress PNG просмотрен. Сценарий сохраняет pinned summary до конца,
+возвращает только исходные workout facts; assertions/baselines неизменны.
+Резерв шрифтов использует также текущий официальный release-yandex-vm main,
+тот же verified frontend JSON/commit/font SHA256. Legacy100MiB bound сохранён;
+VM bundle с API image ограничен256MiB.10 guard tests, changed lint PASS;
+реальное получение обоих approved fonts из published584c7304 PASS. Никакой
+новый runtime release/запуск для наполнения артефактов не создавался.
+Дальше: завершение текущего CI, новый exact-source полный CI после исправлений,
+штатный merge/actual-main CI и выпуск. PG success не означает весь CI green.
