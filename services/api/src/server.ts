@@ -302,7 +302,7 @@ const app = buildApp(
     ...(yandexNativeRegistrar === undefined ? {} : { yandexNativeRegistrar }),
     ...(yandexAuthHandoffService === undefined ? {} : { yandexAuthHandoffService }),
     yandexOnlyAuthEnabled,
-    ...(databasePool === undefined ? {} : { accountDataExporter: new DatabaseAccountDataExporter(databasePool) }),
+    ...(databasePool === undefined ? {} : { accountDataExporter: new DatabaseAccountDataExporter(databasePool, yandexMediaStorage) }),
     ...(pilotTrainingDataReader === undefined ? {} : { pilotTrainingDataReader }),
     ...(databasePool === undefined ? {} : { clientWorkoutStatsReader: new DatabaseClientWorkoutStatsReader(databasePool) }),
     ...(databasePool === undefined ? {} : { workoutHomeReader: new DatabaseWorkoutHomeReader(databasePool) }),

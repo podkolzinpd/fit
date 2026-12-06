@@ -29,7 +29,7 @@ describe('account data export', () => {
     const db = database()
     const result = await new DatabaseAccountDataExporter(db.pool).snapshot(session)
     expect(result.role).toBe('client')
-    expect(Object.keys(result.datasets)).toHaveLength(16)
+    expect(Object.keys(result.datasets)).toHaveLength(18)
     const sql = db.query.mock.calls.map(call => call[0])
     expect(sql[0]).toBe('begin isolation level repeatable read read only')
     expect(sql[1]).toContain('resolve_yandex_app_session')
