@@ -111,3 +111,19 @@ Podman не монтирует её overlay; окружение не чинит�
 в локальных outputs, проверки возобновлены. Большие результаты — fit-storage.
 Дальше: точный source CI/PG, штатный выпуск PR1, затем PR2–5. До PR4 этот
 маршрут не заменяет обещанный самостоятельный вход/форматы в приложении.
+
+## Итерация 3 — 2026-12-06 — Codex / OpenAI
+
+PR2144/source1e97742c: полный local check PASS:3205 frontend и1592 API tests,
+build/typecheck/lint/policy. SourceCI47582546012 attempt1 FAILURE; сохранены
+полные metadata/failed logs локально. Новый PG-тест удерживал max1 connection
+после COMMIT и ожидал второе через тот же pool; исправлено освобождение до
+следующего actor, rollback/release при ошибке. Timeout5000 не менялся.
+Два прежних PG-теста зависели от ноября: конец active finance fixture теперь
+не истекает относительно current_date; открытая смена проверяется в её
+текущем московском дне отдельно от исторической аномалии. Все assertions
+сохранены по смыслу, production SQL/деньги/механики не менялись.
+Остальные отказы: auth3/4 не получил public font из сети, прежний artifact
+истёк; visual trainer1440 получил error-state прогресса/малые retry targets.
+Причина visual ещё не доказана; проверки/басelines не ослаблялись, слепого
+повтора не было. Новый source получает полный CI.

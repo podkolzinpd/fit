@@ -611,6 +611,7 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
       await ownerPool.query("insert into public.goal_stages(goal_id,trainer_id,client_id,created_by,title,starts_on,ends_on,position) select $1,$2,$3,$2,'Stage '||n,current_date,current_date+7,n from generate_series(0,1) n",[goal,ACTOR_ID,card])
       await ownerPool.query("insert into public.goal_criteria(goal_id,trainer_id,client_id,created_by,metric,operation,target_value,unit,position) select $1,$2,$3,$2,'weight','decrease_to',70.125,'кг',n from generate_series(0,1) n",[goal,ACTOR_ID,card])
       const connection = await runtimePool.connect()
+      let released = false
       try {
         await connection.query('begin isolation level repeatable read read only')
         await connection.query("select set_config('request.jwt.claim.sub',$1,true)",[athlete])
@@ -624,6 +625,8 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
           return rows
         } }, card)
         await connection.query('commit')
+        connection.release()
+        released = true
         expect(changed).toBe(true)
         expect(snapshot.counts.workouts).toBe(103)
         expect(snapshot.counts.goal_stages).toBe(2)
@@ -639,7 +642,9 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
         await expect(withActorTransaction(runtimePool, athlete, db=>readAccountDataSnapshot(db,foreignCard))).rejects.toBeInstanceOf(AccountDataExportDeniedError)
         expect((await ownerPool.query<{ fact_reps: number }>('select fact_reps from public.workout_sets where id=$1',[set])).rows[0]?.fact_reps).toBe(9)
       } finally {
-        connection.release()
+        if (!released) {
+          try { await connection.query('rollback') } finally { connection.release() }
+        }
         await ownerPool.query('delete from public.goal_criteria where goal_id=$1',[goal])
         await ownerPool.query('delete from public.goal_stages where goal_id=$1',[goal])
         await ownerPool.query('delete from public.client_goals where id=$1',[goal])
@@ -4035,7 +4040,7 @@ describe.skipIf(process.env.TEST_DATABASE_URL === undefined)(
           client.query<JsonResultRow>(
             `select public.create_trainer_finance_service(
               $1, 'session_pack', 'Персональные тренировки', 10, 2, 2500000, 1000000,
-              date '2026-09-01', date '2026-11-30', date '2026-09-10', 'Внутренняя заметка'
+              date '2026-09-01', greatest(date '2026-11-30', current_date + 30), date '2026-09-10', 'Внутренняя заметка'
             ) as result`,
             [CLIENT_ID],
           ))
