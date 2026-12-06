@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepareFitLimeCiFonts } from './prepare-fit-lime-ci-fonts.mjs'
-import { publishedFontEnvironment, selectPublishedFrontendRun } from './prepare-fit-lime-published-fonts.mjs'
+import { publishedFontEnvironment, selectPublishedFrontendRun, selectPublishedFontArtifact } from './prepare-fit-lime-published-fonts.mjs'
 import { supportedRouting } from './frontend-release.mjs'
 import { frontendFileMetadata } from './prepare-yandex-frontend.mjs'
 import { createHash } from 'node:crypto'
@@ -109,4 +109,20 @@ test('published artifact is fully verified and only selected font bytes are expo
   assert.throws(() => publishedFontEnvironment(bundle, sourceRun.head_sha, [{ ...font, sha256: 'b'.repeat(64) }]), /Approved published font/)
   bundle.files[0].content = Buffer.from('changed').toString('base64')
   assert.throws(() => publishedFontEnvironment(bundle, sourceRun.head_sha, [font]), /checksum mismatch/)
+})
+
+
+test('current VM font artifacts retain official provenance, exact SHA names and format bounds', () => {
+  const vm = { ...sourceRun, path: '.github/workflows/release-yandex-vm.yml' }
+  assert.equal(selectPublishedFrontendRun([vm]), vm)
+  const artifact = { name: `fit-yandex-vm-${vm.head_sha}`, expired: false, size_in_bytes: 150 * 1024 * 1024 }
+  assert.equal(selectPublishedFontArtifact(vm, [artifact]), artifact.name)
+  assert.equal(selectPublishedFontArtifact(vm, [{ ...artifact, expired: true }]), null)
+  assert.equal(selectPublishedFontArtifact(vm, [{ ...artifact, name: `fit-yandex-vm-${'b'.repeat(40)}` }]), null)
+  for (const size of [0, -1, null, 257 * 1024 * 1024]) {
+    assert.throws(() => selectPublishedFontArtifact(vm, [{ ...artifact, size_in_bytes: size }]), /artifact invalid/)
+  }
+  assert.throws(() => selectPublishedFontArtifact(vm, [artifact, artifact]), /artifact invalid/)
+  assert.throws(() => selectPublishedFontArtifact({ ...vm, head_branch: 'feature' }, [artifact]), /No verified/)
+  assert.throws(() => selectPublishedFontArtifact(sourceRun, [{ ...artifact, name: 'yandex-frontend-release' }]), /artifact invalid/)
 })

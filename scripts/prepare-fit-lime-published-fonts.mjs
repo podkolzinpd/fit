@@ -6,14 +6,30 @@ import { verifyRelease } from './frontend-release.mjs'
 import { limeFonts, prepareFitLimeFonts } from './prepare-fit-lime-fonts.mjs'
 
 const repository = 'podkolzinpd/fit'
-const workflow = '.github/workflows/deploy-yandex-frontend.yml'
+const legacyWorkflow = '.github/workflows/deploy-yandex-frontend.yml'
+const vmWorkflow = '.github/workflows/release-yandex-vm.yml'
+const workflows = [vmWorkflow, legacyWorkflow]
 export function selectPublishedFrontendRun(runs) {
-  const run = runs.find(run => run.path === workflow && run.head_branch === 'main'
+  const run = runs.find(run => workflows.includes(run.path) && run.head_branch === 'main'
     && run.head_repository?.full_name === repository && run.status === 'completed'
     && run.conclusion === 'success' && /^[a-f0-9]{40}$/.test(run.head_sha)
     && Number.isSafeInteger(run.id) && run.id > 0)
   if (!run) throw new Error('No verified published frontend release available')
   return run
+}
+
+export function selectPublishedFontArtifact(run, artifacts) {
+  selectPublishedFrontendRun([run])
+  const name = run.path === vmWorkflow ? `fit-yandex-vm-${run.head_sha}` : 'yandex-frontend-release'
+  const matching = artifacts.filter(artifact => artifact.name === name && artifact.expired === false)
+  if (matching.length === 0) return null
+  // VM bundles contain the API image too. Keep each format explicitly bounded.
+  const limit = (run.path === vmWorkflow ? 256 : 100) * 1024 * 1024
+  if (matching.length !== 1 || !Number.isSafeInteger(matching[0].size_in_bytes)
+    || matching[0].size_in_bytes <= 0 || matching[0].size_in_bytes > limit) {
+    throw new Error('Published frontend artifact invalid')
+  }
+  return name
 }
 
 export function publishedFontEnvironment(bundle, expectedCommit, fonts = limeFonts) {
@@ -37,14 +53,26 @@ export function prepareFitLimePublishedFonts({ directory = 'public/fonts' } = {}
     try { return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }) }
     catch { throw new Error('Published frontend artifact retrieval failed') }
   }
-  const runs = JSON.parse(gh(['api', `repos/${repository}/actions/workflows/deploy-yandex-frontend.yml/runs?status=success&per_page=20`])).workflow_runs
-  const run = selectPublishedFrontendRun(runs)
-  const artifacts = JSON.parse(gh(['api', `repos/${repository}/actions/runs/${run.id}/artifacts`])).artifacts
-    .filter(a => a.name === 'yandex-frontend-release' && a.expired === false)
-  if (artifacts.length !== 1 || artifacts[0].size_in_bytes > 100 * 1024 * 1024) throw new Error('Published frontend artifact unavailable')
+  const runs = workflows.flatMap(workflow => JSON.parse(gh([
+    'api', `repos/${repository}/actions/workflows/${workflow.split('/').at(-1)}/runs?status=success&per_page=20`,
+  ])).workflow_runs).sort((a, b) => b.id - a.id)
+  let run, artifactName
+  for (const candidate of runs) {
+    // Ignore unavailable/unrelated runs, never trust their branch, owner or SHA.
+    if (!workflows.includes(candidate.path) || candidate.head_branch !== 'main'
+      || candidate.head_repository?.full_name !== repository || candidate.status !== 'completed'
+      || candidate.conclusion !== 'success' || !/^[a-f0-9]{40}$/.test(candidate.head_sha)
+      || !Number.isSafeInteger(candidate.id) || candidate.id <= 0) continue
+    const official = selectPublishedFrontendRun([candidate])
+    const artifacts = JSON.parse(gh(['api', `repos/${repository}/actions/runs/${official.id}/artifacts`])).artifacts
+    const name = selectPublishedFontArtifact(official, artifacts)
+    if (!name) continue
+    run = official; artifactName = name; break
+  }
+  if (!run) throw new Error('Published frontend artifact unavailable')
   const temporary = mkdtempSync(join(tmpdir(), 'fit-published-fonts-'))
   try {
-    gh(['run', 'download', String(run.id), '--repo', repository, '--name', 'yandex-frontend-release', '--dir', temporary])
+    gh(['run', 'download', String(run.id), '--repo', repository, '--name', artifactName, '--dir', temporary])
     const bundle = JSON.parse(readFileSync(join(temporary, 'frontend-release.json'), 'utf8'))
     const env = publishedFontEnvironment(bundle, run.head_sha)
     const names = prepareFitLimeFonts({ directory, env })
