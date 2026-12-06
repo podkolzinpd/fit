@@ -151,6 +151,7 @@ export async function buildAccountArchive(snapshot: AccountDataSnapshot, media?:
   }
   sheets.unshift(...historySheets)
   files.push({ name: 'fit-data.xlsx', bytes: exportWorkbook(sheets) })
+  const viewCounts: Record<string, number> = { workout_history: history.length }
   if (snapshot.role === 'trainer' && snapshot.clientId === null) {
     const ids = new Set<string>()
     for (const [name, rows] of Object.entries(snapshot.datasets)) for (const row of rows) {
@@ -176,6 +177,13 @@ export async function buildAccountArchive(snapshot: AccountDataSnapshot, media?:
       }
       index.push({ client_id: id, name, workouts: child.counts.workouts ?? 0 })
       files.push({ name: `clients/${id}/data.json`, bytes: Buffer.from(JSON.stringify(child)) })
+      const childHistory = workoutHistoryRows(child), childHistorySheets: typeof childSheets = []
+      viewCounts[`clients/${id}/workout_history`] = childHistory.length
+      for (let offset = 0; offset < Math.max(childHistory.length, 1); offset += ROWS_PER_PART) {
+        const name = `workout_history_${1 + offset / ROWS_PER_PART}`, rows = childHistory.slice(offset, offset + ROWS_PER_PART)
+        files.push({ name: `clients/${id}/history/${name}.csv`, bytes: exportCsv(rows) }); childHistorySheets.push({ name, rows })
+      }
+      childSheets.unshift(...childHistorySheets)
       files.push({ name: `clients/${id}/fit-data.xlsx`, bytes: exportWorkbook(childSheets) })
       files.push({ name: `clients/${id}/README.txt`, bytes: Buffer.from('Приватный архив тренера по одному клиенту. Может содержать личные заметки и финансовые комментарии. Не пересылайте целиком. Изображения находятся в общей папке media. Полный manifest находится в корне архива.') })
     }
@@ -204,6 +212,6 @@ export async function buildAccountArchive(snapshot: AccountDataSnapshot, media?:
     if (exercise.image_path) await include('custom-exercise-media', exercise.image_path, exercise.image_sha256, exercise.image_size_bytes, `media/exercises/${text(exercise.id)}.jpg`)
   }
   files.push({ name: 'README.txt', bytes: Buffer.from(`Архив Fit\nСрез: ${snapshot.exportedAt}\nЧасовой пояс: ${snapshot.timezone}\nРоль: ${snapshot.role}\n\nЭто личный архив. Архив тренера содержит его приватные заметки: не пересылайте его клиентам целиком.\n\nhistory/workout_history_*.csv и первые листы Excel — история с датой, названием тренировки, упражнением и планом/фактом подхода в одной строке; пустые тренировки и упражнения тоже сохранены. Это дополнение, исходные наборы не заменены.\n\ndata.json — исходные данные с точными десятичными строками, null и идентификаторами связей.\nCSV — UTF-8 с BOM, разделитель запятая, одна строка на сущность. Формульные тексты защищены апострофом; оригиналы в JSON.\nfit-data.xlsx — лист на каждый набор/часть. Длинные тексты продолжены в соседних колонках __part2, __part3: соединяйте без разделителя. Длинные числа остаются текстом для сохранения точности.\nПустое значение не означает ноль. План plan_* и факт fact_* хранятся отдельно, confirmed_at — подтверждение. Значения duration_sec в секундах, duration_min в минутах, distance_km в км, weight_kg в кг; деньги *_cents и *Cents в копейках. Даты и время не пересчитывались.\nПри объёме более${ROWS_PER_PART} строк набор делится на части без обрезания. media содержит проверенные по SHA256 исходные личные изображения. Каталог стандартных упражнений не копируется.\nmanifest.json содержит количества и SHA256/размер каждого другого файла; сам manifest в свой список не входит.\n\n${snapshot.limitations.join('\n')}\nЭтот архив не является файлом импорта Hevy.\n`) })
-  files.push({ name: 'manifest.json', bytes: Buffer.from(JSON.stringify({ format: 'fit-archive-v1', complete: true, snapshotAt: snapshot.exportedAt, role: snapshot.role, counts: snapshot.counts, viewCounts: { workout_history: history.length }, files: files.map(file => ({ name: file.name, size: file.bytes.length, sha256: sha256(file.bytes) })) })) })
+  files.push({ name: 'manifest.json', bytes: Buffer.from(JSON.stringify({ format: 'fit-archive-v1', complete: true, snapshotAt: snapshot.exportedAt, role: snapshot.role, counts: snapshot.counts, viewCounts, files: files.map(file => ({ name: file.name, size: file.bytes.length, sha256: sha256(file.bytes) })) })) })
   return zipFiles(files)
 }
