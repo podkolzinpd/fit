@@ -107,6 +107,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     expect(first).toContain('Private first')
     expect(first).not.toContain('Private second')
     expect(first).not.toContain('"id":"two"')
+    expect(decode(files, 'clients/first/history/workout_history_1.csv')).toContain('first')
+    expect(decode(files, 'clients/first/history/workout_history_1.csv')).not.toContain('second')
     expect(decode(files, 'clients/index.csv')).toContain('Второй')
     expect(decode(files, 'clients/first/README.txt')).toContain('Не пересылайте целиком')
     const library = JSON.parse(decode(files, 'library/data.json')) as { custom_exercises: Array<{ id: string }> }
