@@ -5,6 +5,7 @@ import { test, expect, nativeSignIn, nativeRequest } from './native-local-fixtur
 export function accountExportScenarios() {
   for (const role of ['client', 'trainer'] as const) test(`${role} saves a complete private account archive`, async ({ page }, info) => {
     await nativeSignIn(page, role, role)
+    await expect(page).toHaveURL(role === 'trainer' ? /\/today$/ : /\/me$/)
     const created = await nativeRequest(page, '/v1/workouts/completed', { method: 'POST', body: {
       clientId: '11111111-1111-4111-8111-111111111111', workoutDate: '2026-12-01',
       notes: 'Synthetic archive acceptance', trainingFormat: 'with_trainer', actualDurationSec: 120,
@@ -45,6 +46,7 @@ export function accountExportScenarios() {
 
   test('trainer selects an authorized client for a separate private archive', async ({ page }) => {
     await nativeSignIn(page, 'trainer')
+    await expect(page).toHaveURL(/\/today$/)
     const response = await nativeRequest(page, '/v1/data-export/clients')
     expect(response.status).toBe(200)
     const options = await response.json() as { clients: { id: string }[] }

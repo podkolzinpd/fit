@@ -275,3 +275,17 @@ select идёт по точному accessible role/name. Бизнес-код н
 Итоговые12 targeted frontend tests, changed lint, root typecheck/build PASS.
 Открыто: CI старого2147head ещё активен; final source не отправляется до его
 завершения. Физические телефоны/native WebView/Hevy import не проверены.
+
+Дополнение итерации6 — читаемая история в каждой клиентской папке и общий
+viewCounts manifest.20 API/format/view tests + API lint/typecheck/build PASS.
+Независимый пакет50001 записи: полный JSON, history CSV50000+1, Excel history
+50000+1 и исходные листы50000+1, все ID/SHA256/size/CRC PASS;696925bytes,1.404s.
+Новый download прогон сначала дал5PASS/1WebKit timeout: snapshot показывал
+закрытый details после нажатия; серверная ошибка не наблюдалась. В setup
+добавлено существующее строгое ожидание завершения auth redirect до открытия
+settings; причина прежнего закрытия без failure trace точно не доказана.
+После этой правки6cases PASS24.4s,0retry/skip, сохранены traces и4 ZIP. Python
+независимо проверил все manifest/CRC и готовую строку «Синтетический присед»,
+факт20.25/10 в каждом.3 PNG byte-identical ранее просмотренным, новый client
+Chromium PNG просмотрен. Product-toggle/таймауты/assertions не менялись.
+Проверка настоящего S3 для этого формата не заявляется; ограничения прежние.
