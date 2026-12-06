@@ -265,3 +265,30 @@ select идёт по точному accessible role/name. Бизнес-код н
 Итоговые12 targeted frontend tests, changed lint, root typecheck/build PASS.
 Открыто: CI старого2147head ещё активен; final source не отправляется до его
 завершения. Физические телефоны/native WebView/Hevy import не проверены.
+
+## Итерация 7 — 2026-12-06 — Codex / OpenAI
+
+EXP501 подготовка: отдельный per-athlete Hevy readiness анализ без угадывания
+CSV headings. Выделяет только completed/not-deleted workouts с подтверждённым
+записанным фактом; планы/неподтверждённые подходы не становятся выполненными.
+Точные decimal strings/нули/исходные даты сохранены; без подстановки полуночи.
+Более3000 кандидатов не обрезаются, возвращается явный лимит и полный список.
+Соответствия названий упражнений/лимит символов пока не подтверждены.
+Две unit проверки/typecheck/lint PASS. Модуль ещё не подключён к выдаче архива
+или UI, PR5 не опубликован и не объявлен CSV-конвертером. Требуются настоящий
+поддерживаемый Strong sample и выбранный тестовый профиль/ручной пилот Hevy;
+вопрос владельцу остаётся без ответа. Учётка не создавалась, данные никуда не
+загружались, внешние сообщения не отправлялись. Универсальный архив независим.
+
+Дополнение диагностики2144/source13: auth1/4 job145920307632 — strict-flaky,
+521 PASS и1 retry-pass: Live attendance trainer/dark/original/filled/nonLime390.
+Timeout5000 в settleCompletionPaint после CSS-rule ablation, probe line85;
+причина зависания paint не доказана. Helper/Live/styles byte-equal actualmain,
+наш исходный frontend runtime не менялся. Начальные PNG failure/retry1 полностью
+совпадают, SHA256 7b373c2b00f4ae4d6700bd8a9f8857bb6d28dbb3f3ea80cca3e66ca9e44afc09.
+Оба PNG/контекст/retrytrace3.2MB и успешный JSON с matches/differences/errors/
+requests/consoleErrors/responses=[] сохранены, PNG просмотрен. Из общего203MB
+artifact сохранены только5 файлов этого случая; общий ZIP удалён временным
+контекстом. Assertions/таймаут/строгий flaky gate не меняются. Текущий CI ещё
+активен, повтор/отмена не выполнялись; следующая необходимая fixture version
+получает новый полный CI после безопасного окончания этого.
