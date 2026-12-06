@@ -41,11 +41,12 @@ describe('portable account archives', () => {
 
   it('writes OOXML with typed numbers, literal formulas, precise long values and complete text parts', () => {
     const long = 'Тест 🐅'.repeat(7000)
-    const xlsx = exportWorkbook([{ name: 'workout_sets', rows: [{ id: '000123', fact_weight_kg: '20.25', fact_reps: '0', plan_reps: null, note: '=1+2', value: '1234567890123456.789', text: long, xml: '<test>&_x0001_\u0001' }] }])
+    const xlsx = exportWorkbook([{ name: 'workout_sets', rows: [{ id: '000123', fact_weight_kg: '20.25', fact_reps: '0', paidCents: 2500000, plan_reps: null, note: '=1+2', value: '1234567890123456.789', text: long, xml: '<test>&_x0001_\u0001' }] }])
     const files = unzip(xlsx), xml = decode(files, 'xl/worksheets/sheet1.xml')
     expect(decode(files, '[Content_Types].xml')).toContain('spreadsheetml.sheet.main+xml')
     expect(xml).not.toContain('<f>')
     expect(xml).toContain('<v>20.25</v>')
+    expect(xml).toContain('<v>2500000</v>')
     expect(xml).toContain('<v>0</v>')
     expect(xml).toContain('1234567890123456.789')
     expect(xml).toContain('text__part2')

@@ -1,3 +1,4 @@
+import { readAccountExportFinance } from './account-export-finance.js'
 import { buildAccountArchive } from './account-export-archive.js'
 import type { MediaObjectStorage } from './object-storage-media.js'
 import type { DatabaseClient, DatabasePool } from './db/types.js'
@@ -65,7 +66,9 @@ export async function readAccountDataSnapshot(
     // Both branches use the existing RLS; no owner or security-definer reader.
     const [accessible] = await client.query<{ allowed: boolean }>(
       `select exists(select 1 from public.clients where id = $1::uuid)
-        or exists(select 1 from public.workouts where client_id = $1::uuid) as allowed`, [clientId],
+        or exists(select 1 from public.workouts where client_id = $1::uuid)
+        or exists(select 1 from public.trainer_finance_packages where client_id = $1::uuid and trainer_id = auth.uid())
+        or exists(select 1 from public.trainer_finance_sessions where client_id = $1::uuid and trainer_id = auth.uid()) as allowed`, [clientId],
     )
     if (!accessible?.allowed) throw new AccountDataExportDeniedError()
   }
@@ -106,6 +109,11 @@ export async function readAccountDataSnapshot(
   if (result.datasets.workout_exercises!.some(row => !workoutIds.has(row.workout_id))
     || result.datasets.workout_sets!.some(row => !exerciseIds.has(row.workout_exercise_id))) {
     throw new Error('Export workout hierarchy is incomplete')
+  }
+  const finance = await readAccountExportFinance(client, actor.role, clientId)
+  for (const [name, rows] of Object.entries(finance)) {
+    result.datasets[name] = rows
+    result.counts[name] = rows.length
   }
   return result
 }
