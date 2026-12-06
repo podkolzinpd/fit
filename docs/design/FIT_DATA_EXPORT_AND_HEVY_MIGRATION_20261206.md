@@ -231,3 +231,20 @@ lint/typecheck/build/policy.424 PG tests штатно skip без TEST_DATABASE_
 не сбрасываются. Фактический browser/PG gate остаётся обязательным в CI.
 Подготовленные исправления CI из2144 включены обычным merge с сохранением
 обеих сторон журнала. Старые активные CI не отменялись.
+
+Фактическая локальная приёмка итерации6: изолированная pinned PG17 запущена
+с отдельным временным vfs graphroot; повреждённый общий overlay не изменялся.
+Шесть Chromium/WebKit cases PASS15.2s плюс три desktop-dark PASS7.3s,0retry.
+Обе роли сохраняют реальные API ZIP; SHA256 совпадает с ответом. Четыре
+сохранённых файла независимо прочитаны Python ZIP/CRC: manifest SHA256/size,
+counts, XLSX container и точные fact20.25/10 PASS. Все6 итоговых PNG просмотрены.
+После просмотра добавлены только scoped отступы/стили полей и download button;
+новый прогон отражает эти стили. Full actor/RLS PG suite190 PASS/1 штатный S3
+skip без TEST_CUSTOM_PHOTO_S3_ENDPOINT; включает собственный105workout snapshot
+и canonical finance export assertions. Это local synthetic proof, не production.
+Новые тесты исходно не создали workout fixture и ожидали200 вместо штатного201;
+подготовка исправлена через прежний изолированный saveCompleted API. Выбор
+select идёт по точному accessible role/name. Бизнес-код не подменялся моками.
+Итоговые12 targeted frontend tests, changed lint, root typecheck/build PASS.
+Открыто: CI старого2147head ещё активен; final source не отправляется до его
+завершения. Физические телефоны/native WebView/Hevy import не проверены.

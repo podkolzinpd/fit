@@ -5,6 +5,16 @@ import { test, expect, nativeSignIn, nativeRequest } from './native-local-fixtur
 export function accountExportScenarios() {
   for (const role of ['client', 'trainer'] as const) test(`${role} saves a complete private account archive`, async ({ page }, info) => {
     await nativeSignIn(page, role, role)
+    const created = await nativeRequest(page, '/v1/workouts/completed', { method: 'POST', body: {
+      clientId: '11111111-1111-4111-8111-111111111111', workoutDate: '2026-12-01',
+      notes: 'Synthetic archive acceptance', trainingFormat: 'with_trainer', actualDurationSec: 120,
+      exercises: [{ position: 0, source: 'system', ref: 'squat', name: 'Синтетический присед',
+        customExerciseId: null, muscleGroup: 'legs', inputKind: 'strength',
+        blockId: '60000000-0000-4000-8000-000000000001', blockType: 'single', blockPreset: 'set', blockRounds: 1,
+        restBetweenExercisesSec: 0, restBetweenRoundsSec: 0, restBetweenSetsSec: 60, trainerComment: null,
+        sets: [{ position: 0, weightKg: 20.25, reps: 10 }] }],
+    } })
+    expect(created.status).toBe(201)
     const snapshot = await nativeRequest(page, '/v1/data-export')
     expect(snapshot.status).toBe(200)
     const source = await snapshot.json() as { role: string; counts: Record<string, number> }
@@ -43,8 +53,8 @@ export function accountExportScenarios() {
     if (!selected) throw new Error('Synthetic trainer has no authorized export client')
     await page.goto('/profile/settings?section=account')
     await page.getByText('Выгрузить мои данные', { exact: true }).click()
-    await page.getByLabel('Что выгрузить', { exact: true }).selectOption('client')
-    await page.getByLabel('Клиент', { exact: true }).selectOption(selected.id)
+    await page.getByRole('combobox', { name: 'Что выгрузить', exact: true }).selectOption('client')
+    await page.getByRole('combobox', { name: 'Клиент', exact: true }).selectOption(selected.id)
     const pending = page.waitForResponse(result => new URL(result.url()).pathname === '/v1/data-export'
       && new URL(result.url()).searchParams.get('clientId') === selected.id)
     await page.getByRole('button', { name: 'Подготовить архив' }).click()
