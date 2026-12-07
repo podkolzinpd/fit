@@ -87,6 +87,11 @@ try {
   }
   owner = new Pool({ connectionString: databaseUrl.href, max: 1 })
   await owner.query("grant connect on database \"" + databaseName + "\" to fit_api")
+  const presentation = (await owner.query('select client_mode,trainer_mode,schedule_mode from app_private.lime_rollout_controls where singleton')).rows[0]
+  async function setPresentation(target, mode) {
+    const revision = (await owner.query('select revision from app_private.lime_rollout_controls where singleton')).rows[0].revision
+    await owner.query('select * from app_private.set_lime_rollout_mode($1,$2,$3)', [target, mode, revision])
+  }
   const runtimeUrl = new URL(databaseUrl)
   runtimeUrl.username = 'fit_api'
   runtimeUrl.password = 'fit-api-test-only'
@@ -140,6 +145,8 @@ try {
       mediaObjects.set(key, { bytes: Buffer.from(bytes), contentType })
     },
   }
+  const { DatabaseAccountDataExporter } = await nativeModule('account-data-export')
+  options.accountDataExporter = new DatabaseAccountDataExporter(runtime, storage)
   const { YandexChatMediaStore } = await nativeModule('object-storage-media')
   options.chatMediaStore = new YandexChatMediaStore(storage)
   const { DatabasePilotTrainerProfiles } = await nativeModule('trainer-profile')
@@ -170,6 +177,10 @@ try {
     try {
       await owner.query('truncate table public.profiles cascade')
       await owner.query(seed)
+      // Restore fixture presentation between tests; never touch a production DB.
+      await setPresentation('trainer', presentation.trainer_mode)
+      await setPresentation('trainer-schedule', presentation.schedule_mode)
+      await setPresentation('client', presentation.client_mode)
       mediaObjects.clear()
       profiles.clear()
       resetId += 1
@@ -179,6 +190,12 @@ try {
       await owner.query(`insert into public.user_legal_acceptances(user_id,terms_version,privacy_version,source) select id,$1,$2,'existing_user' from public.profiles on conflict do nothing`, [terms, privacy])
       return { ok: true }
     } finally { barrier.release() }
+  })
+  app.post('/__fixtures/lime', async () => {
+    // Existing rollout RPC, isolated synthetic DB and owner connection only.
+    await setPresentation('trainer', 'all')
+    await setPresentation('client', 'all')
+    return { ok: true }
   })
   app.post('/__fixtures/session', async request => {
     const value = request.body

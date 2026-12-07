@@ -1,0 +1,16 @@
+.data-export-section { border-top:1px solid var(--border); padding:0 14px; }
+.data-export-section > summary { min-height:52px; display:flex; align-items:center; gap:12px; cursor:pointer; font-size:15px; font-weight:600; }
+.data-export-section > summary::-webkit-details-marker { display:none; }
+.data-export-section > summary::after { content:'+'; margin-left:auto; font-size:20px; font-weight:400; }
+.data-export-section[open] > summary::after { content:'−'; }
+.data-export-form { padding:0 0 16px; gap:12px; font-size:14px; line-height:1.5; }
+.data-export-form p { margin:0; overflow-wrap:anywhere; }
+.data-export-form .field { font-size:14px; }
+.data-export-form select { width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:var(--input); color:var(--fg); font:inherit; }
+.data-export-form :is(button,.data-export-download) { min-height:48px; width:100%; }
+.data-export-form .data-export-download { display:flex; align-items:center; justify-content:center; box-sizing:border-box; border-radius:14px; border:1px solid var(--mono-primary); background:var(--mono-primary); color:var(--mono-on-primary); text-decoration:none; font-weight:600; }
+
+/* Keep the released Lime select readable and touch-sized in WebKit too. */
+.fit-lime .data-export-form .field { position:relative; }
+.fit-lime .data-export-form select { appearance:none; display:block; padding-right:40px; }
+.fit-lime .data-export-form .field::after { content:''; position:absolute; right:17px; bottom:18px; width:8px; height:8px; border-right:2px solid var(--fg); border-bottom:2px solid var(--fg); transform:rotate(45deg); pointer-events:none; }

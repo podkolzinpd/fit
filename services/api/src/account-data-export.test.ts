@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from './app.js'
-import { AccountDataExportDeniedError, DatabaseAccountDataExporter, readAccountDataSnapshot, type AccountDataSnapshot } from './account-data-export.js'
+import { AccountDataExportDeniedError, DatabaseAccountDataExporter, readExportClientOptions, readAccountDataSnapshot, type AccountDataSnapshot } from './account-data-export.js'
 import type { DatabaseConnection, DatabasePool } from './db/types.js'
 import { YandexAppSessionInvalidError } from './db/yandex-app-transaction.js'
 
@@ -63,6 +63,32 @@ describe('account data export', () => {
       return Promise.resolve([])
     })
     await expect(readAccountDataSnapshot(db.connection)).rejects.toThrow('count mismatch')
+  })
+
+  it('offers disconnected own finance history without exposing it to athlete metadata reads', async () => {
+    const db = database()
+    db.query.mockImplementation(sql => {
+      if (sql.includes('account_role as role')) return Promise.resolve([{ role: 'trainer' }])
+      if (sql.includes('list_client_overviews')) return Promise.resolve([{ id: 'current', name: 'Текущий', archived: false, historical: false }])
+      if (sql.includes('union select client_id')) return Promise.resolve([{ client_id: actorId }])
+      if (sql.includes('list_trainer_finance_client_v2')) return Promise.resolve([{ result: { clientId: actorId, clientName: 'История' } }])
+      return Promise.resolve([])
+    })
+    expect(await readExportClientOptions(db.connection)).toContainEqual({ id: actorId, name: 'История', archived: true, historical: true })
+    db.query.mockImplementation(() => Promise.resolve([{ role: 'client' }]))
+    await expect(readExportClientOptions(db.connection)).rejects.toBeInstanceOf(AccountDataExportDeniedError)
+  })
+
+  it('requires a valid session and empty query for noncached client export options', async () => {
+    const options = vi.fn(() => Promise.resolve([{ id: actorId, name: 'Synthetic', archived: true, historical: true }]))
+    const app = buildApp({ accountDataExporter: { snapshot: () => Promise.resolve(snapshot), clientOptions: options }, logger: false }); apps.push(app)
+    expect((await app.inject('/v1/data-export/clients')).statusCode).toBe(401)
+    const headers = { 'x-fit-session': session.token }
+    expect((await app.inject({ url: '/v1/data-export/clients?actorId='+actorId, headers })).statusCode).toBe(400)
+    const response = await app.inject({ url: '/v1/data-export/clients', headers })
+    expect(response.statusCode).toBe(200);expect(response.headers['cache-control']).toBe('no-store')
+    expect(response.json()).toEqual({ clients: [{ id: actorId, name: 'Synthetic', archived: true, historical: true }] })
+    expect(options).toHaveBeenCalledExactlyOnceWith(session)
   })
 
   it('authenticates, validates filters, prevents caching, and never accepts actor selection', async () => {

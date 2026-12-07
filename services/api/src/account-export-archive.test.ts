@@ -93,6 +93,29 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     await expect(buildAccountArchive(source, { read: () => Promise.resolve(Buffer.from('changed')) })).rejects.toThrow('integrity')
   })
 
+  it('separates all trainer clients and personal library without mixing their records', async () => {
+    const source = snapshot(); source.role = 'trainer'
+    source.datasets.profiles = [{ id: 'coach' }]
+    source.datasets.clients = [{ id: 'first', full_name: 'Первый' }, { id: 'second', full_name: 'Второй' }]
+    source.datasets.workouts = [{ id: 'one', client_id: 'first' }, { id: 'two', client_id: 'second' }]
+    source.datasets.workout_sets = []
+    source.datasets.client_trainers = [{ client_id: 'first', note: 'Private first' }, { client_id: 'second', note: 'Private second' }]
+    source.datasets.custom_exercises = [{ id: 'own', created_by: 'coach' }, { id: 'other', created_by: 'athlete' }]
+    for (const [name, rows] of Object.entries(source.datasets)) source.counts[name] = rows.length
+    const files = unzip(await buildAccountArchive(source))
+    const first = decode(files, 'clients/first/data.json')
+    expect(first).toContain('Private first')
+    expect(first).not.toContain('Private second')
+    expect(first).not.toContain('"id":"two"')
+    expect(decode(files, 'clients/first/history/workout_history_1.csv')).toContain('first')
+    expect(decode(files, 'clients/first/history/workout_history_1.csv')).not.toContain('second')
+    expect(decode(files, 'clients/index.csv')).toContain('Второй')
+    expect(decode(files, 'clients/first/README.txt')).toContain('Не пересылайте целиком')
+    const library = JSON.parse(decode(files, 'library/data.json')) as { custom_exercises: Array<{ id: string }> }
+    expect(library.custom_exercises.map(row=>row.id)).toEqual(['own'])
+    expect(Object.keys(unzip(Buffer.from(files['clients/first/fit-data.xlsx']!, 'base64')))).toContain('xl/workbook.xml')
+  })
+
   it('serves ZIP only after successful assembly and validates format without accepting actor IDs', async () => {
     const archive = vi.fn(() => buildAccountArchive(snapshot()))
     const app = buildApp({ logger: false, accountDataExporter: { snapshot: () => Promise.resolve(snapshot()), archive } }); apps.push(app)
