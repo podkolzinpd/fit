@@ -13,6 +13,7 @@ const snapshot: AccountDataSnapshot = { format: 'fit-account-data-v1', exportedA
 
 function database() {
   const query = vi.fn((sql: string): Promise<Record<string, unknown>[]> => {
+    if (sql.includes('list_client_finance_self_v2')) return Promise.resolve([{ result: { trainers: [] } }])
     if (sql.includes('list_favorite_workouts')) return Promise.resolve([{ favorites: [] }])
     if (sql.includes('resolve_yandex_app_session')) return Promise.resolve([{ profile_id: actorId }])
     if (sql.includes('account_role as role')) return Promise.resolve([{ role: 'client', timezone: 'Europe/Moscow', exported_at: snapshot.exportedAt }])
@@ -29,7 +30,7 @@ describe('account data export', () => {
     const db = database()
     const result = await new DatabaseAccountDataExporter(db.pool).snapshot(session)
     expect(result.role).toBe('client')
-    expect(Object.keys(result.datasets)).toHaveLength(18)
+    expect(Object.keys(result.datasets)).toHaveLength(19)
     const sql = db.query.mock.calls.map(call => call[0])
     expect(sql[0]).toBe('begin isolation level repeatable read read only')
     expect(sql[1]).toContain('resolve_yandex_app_session')
