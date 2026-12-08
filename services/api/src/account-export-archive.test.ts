@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from './app.js'
-import { buildAccountArchive, exportCsv, exportWorkbook, zipFiles } from './account-export-archive.js'
+import { buildAccountArchive, buildAccountWorkbook, exportCsv, exportWorkbook, zipFiles } from './account-export-archive.js'
 import type { AccountDataSnapshot } from './account-data-export.js'
 
 // Python's independent ZIP/CRC/XML parsers verify the on-disk interchange
@@ -21,6 +21,47 @@ const apps: FastifyInstance[] = []
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())) })
 
 describe('portable account archives', () => {
+  it('downloads one workbook with readable history, all original goals/subgoals and finance without reading media', () => {
+    const source = snapshot(); source.role = 'trainer'
+    source.datasets.client_goals = [{ id: 'goal-1', title: 'Цель: сила' }]
+    source.datasets.goal_stages = [{ id: 'stage-1', goal_id: 'goal-1', title: 'Подцель: техника' }]
+    source.datasets.goal_criteria = [{ id: 'criterion-1', goal_id: 'goal-1', target_value: '20.25' }]
+    source.datasets.finance_balances = [{ clientId: 'client-1', paidCents: 50000 }]
+    source.datasets.clients = [{ id: 'client-1', profile_photo: { path: 'not-downloaded.jpg' } }]
+    for (const [name, rows] of Object.entries(source.datasets)) source.counts[name] = rows.length
+    const files = unzip(buildAccountWorkbook(source)), workbook = decode(files, 'xl/workbook.xml')
+    for (const name of ['workout_history_1', ...Object.keys(source.datasets).map(name => name + '_1')]) expect(workbook).toContain(name)
+    const xmls = Object.keys(files).filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name)).map(name => decode(files, name)).join('\n')
+    for (const value of ['Цель: сила', 'Подцель: техника', '<v>20.25</v>', '<v>50000</v>', '<v>0</v>', 'Изображения', 'Приватные данные тренера']) {
+      expect(xmls).toContain(value === 'Изображения' ? 'Исходные изображения' : value)
+    }
+    expect(Object.keys(files).some(name => name.startsWith('media/'))).toBe(false)
+    source.counts.goal_stages = 2
+    expect(() => buildAccountWorkbook(source)).toThrow('counts mismatch')
+    delete source.datasets.goal_stages
+    expect(() => buildAccountWorkbook(source)).toThrow('counts mismatch')
+  })
+
+  it('serves direct Excel from the same authorized snapshot and fails before sending partial downloads', async () => {
+    const clientId = '10000000-0000-4000-8000-000000000001', token = 's'.repeat(43)
+    const read = vi.fn(() => Promise.resolve(snapshot())), archive = vi.fn()
+    const app = buildApp({ logger: false, accountDataExporter: { snapshot: read, archive } }); apps.push(app)
+    expect((await app.inject('/v1/data-export?format=xlsx')).statusCode).toBe(401)
+    const response = await app.inject({ url: '/v1/data-export?format=xlsx&clientId='+clientId, headers: { 'x-fit-session': token } })
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    expect(response.headers['content-disposition']).toContain('fit-data.xlsx')
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect(Object.keys(unzip(response.rawPayload))).toContain('xl/workbook.xml')
+    expect(read).toHaveBeenCalledExactlyOnceWith({ accessMode: 'read_write', token }, clientId)
+    expect(archive).not.toHaveBeenCalled()
+    read.mockResolvedValueOnce({ ...snapshot(), counts: { workouts: 999 } })
+    const failure = await app.inject({ url: '/v1/data-export?format=xlsx', headers: { 'x-fit-session': token } })
+    expect(failure.statusCode).toBe(503)
+    expect(failure.headers['content-disposition']).toBeUndefined()
+    expect(failure.body).not.toContain('counts mismatch')
+    expect((await app.inject({ url: '/v1/data-export?format=xlsx&actorId='+clientId, headers: { 'x-fit-session': token } })).statusCode).toBe(400)
+  })
   it('writes real ZIP with independent CRC/readback and rejects unsafe or duplicate paths', () => {
     const zip = zipFiles([{ name: 'test.txt', bytes: Buffer.from('123456789') }])
     expect(decode(unzip(zip), 'test.txt')).toBe('123456789')
