@@ -1,0 +1,160 @@
+{
+  "format": "fit-account-data-v1",
+  "role": "trainer",
+  "clientId": null,
+  "timezone": "Europe/Moscow",
+  "exportedAt": "2026-12-08T10:00:00Z",
+  "datasets": {
+    "clients": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "full_name": "Тестовый спортсмен А"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "full_name": "Тестовый спортсмен Б"
+      }
+    ],
+    "workouts": [
+      {
+        "id": "w1",
+        "client_id": "11111111-1111-4111-8111-111111111111",
+        "status": "done",
+        "workout_date": "2026-12-01",
+        "start_time": "10:00:00",
+        "actual_duration_sec": "1800",
+        "title": "FIT TEST 1",
+        "notes": "Искусственная тренировка: проверка переноса Fit"
+      },
+      {
+        "id": "w2",
+        "client_id": "11111111-1111-4111-8111-111111111111",
+        "status": "done",
+        "workout_date": "2026-12-02",
+        "start_time": "11:15:00",
+        "actual_duration_sec": "900",
+        "title": "FIT TEST 2",
+        "notes": "Искусственная тренировка: время без веса и повторов"
+      },
+      {
+        "id": "wb",
+        "client_id": "22222222-2222-4222-8222-222222222222",
+        "status": "done",
+        "workout_date": "2026-12-03",
+        "start_time": "12:00:00",
+        "actual_duration_sec": "600",
+        "title": "PRIVATE-OTHER-ATHLETE",
+        "notes": "PRIVATE-OTHER-ATHLETE-NOTE"
+      }
+    ],
+    "workout_exercises": [
+      {
+        "id": "e1",
+        "workout_id": "w1",
+        "position": "0",
+        "exercise_name": "Жим штанги",
+        "exercise_source": "system",
+        "exercise_ref": "bench",
+        "input_kind": "strength",
+        "client_note": "Тест, запятая"
+      },
+      {
+        "id": "e2",
+        "workout_id": "w1",
+        "position": "1",
+        "exercise_name": "Подъём гантелей",
+        "exercise_source": "custom",
+        "custom_exercise_id": "custom-curl",
+        "input_kind": "strength",
+        "client_note": "Тест \"кавычек\" и русского текста"
+      },
+      {
+        "id": "e3",
+        "workout_id": "w2",
+        "position": "0",
+        "exercise_name": "Планка",
+        "exercise_source": "system",
+        "exercise_ref": "plank",
+        "input_kind": "duration"
+      },
+      {
+        "id": "eb",
+        "workout_id": "wb",
+        "position": "0",
+        "exercise_name": "PRIVATE-OTHER-EXERCISE",
+        "input_kind": "strength"
+      }
+    ],
+    "workout_sets": [
+      {
+        "id": "s1",
+        "workout_exercise_id": "e1",
+        "position": "0",
+        "confirmed_at": "2026-12-01T10:01:00Z",
+        "fact_weight_kg": "20.25",
+        "fact_reps": "10",
+        "fact_rpe": "7.5",
+        "plan_weight_kg": "999"
+      },
+      {
+        "id": "s2",
+        "workout_exercise_id": "e1",
+        "position": "1",
+        "confirmed_at": "2026-12-01T10:02:00Z",
+        "fact_weight_kg": "0",
+        "fact_reps": "12"
+      },
+      {
+        "id": "s3",
+        "workout_exercise_id": "e2",
+        "position": "0",
+        "confirmed_at": "2026-12-01T10:03:00Z",
+        "fact_weight_kg": "5.5",
+        "fact_reps": "8",
+        "fact_rpe": "8"
+      },
+      {
+        "id": "s4",
+        "workout_exercise_id": "e3",
+        "position": "0",
+        "confirmed_at": "2026-12-02T11:16:00Z",
+        "fact_duration_sec": "45"
+      },
+      {
+        "id": "s5",
+        "workout_exercise_id": "e3",
+        "position": "1",
+        "confirmed_at": "2026-12-02T11:17:00Z",
+        "fact_duration_min": "1"
+      },
+      {
+        "id": "sb",
+        "workout_exercise_id": "eb",
+        "position": "0",
+        "confirmed_at": "2026-12-03T12:01:00Z",
+        "fact_reps": "10"
+      }
+    ],
+    "client_trainers": [
+      {
+        "client_id": "11111111-1111-4111-8111-111111111111",
+        "note": "PRIVATE-TRAINER-NOTE"
+      }
+    ],
+    "trainer_finance_payments": [
+      {
+        "client_id": "11111111-1111-4111-8111-111111111111",
+        "amount_cents": "99999"
+      }
+    ]
+  },
+  "counts": {
+    "clients": 2,
+    "workouts": 3,
+    "workout_exercises": 4,
+    "workout_sets": 6,
+    "client_trainers": 1,
+    "trainer_finance_payments": 1
+  },
+  "limitations": []
+}
