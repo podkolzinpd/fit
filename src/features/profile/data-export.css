@@ -16,3 +16,6 @@
 .fit-lime .data-export-form .field { position:relative; }
 .fit-lime .data-export-form select { appearance:none; display:block; padding-right:40px; }
 .fit-lime .data-export-form .field::after { content:''; position:absolute; right:17px; bottom:18px; width:8px; height:8px; border-right:2px solid var(--fg); border-bottom:2px solid var(--fg); transform:rotate(45deg); pointer-events:none; }
+
+/* Account for the floating navigation when revealing an export download. */
+.fit-lime-shell .content:has(.data-export-section) { scroll-padding-bottom:calc(116px + env(safe-area-inset-bottom)); }
