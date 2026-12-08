@@ -267,3 +267,7 @@ deletion preflight, roster и push сохранены. [Решение](design/S
 06.12 — [EXP101–506, пять PR полного экспорта обеим ролям и Hevy](design/FIT_DATA_EXPORT_AND_HEVY_MIGRATION_20261206.md):
 read-only/RLS, все доступные даты/архив/цели и подцели/финансы; CSV/XLSX/JSON.
 Универсальный архив независимо от внешнего импорта; shutdown отдельно.
+
+08.12 — [EXP407–408/507–508](design/FIT_DATA_EXPORT_AND_HEVY_MIGRATION_20261206.md#итерация12--08122026--codex--openai-обе-простые-выгрузки-и-точные-причины-ci):
+один XLSX по умолчанию и прямой CSV для Hevy без ZIP/JSON-файла у пользователя;
+прежние RLS/полный архив/проверки преобразования и ручной EXP506 сохраняются.

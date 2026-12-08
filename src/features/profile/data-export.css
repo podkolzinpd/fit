@@ -19,3 +19,13 @@
 
 /* Account for the floating navigation when revealing an export download. */
 .fit-lime-shell .content:has(.data-export-section) { scroll-padding-bottom:calc(116px + env(safe-area-inset-bottom)); }
+
+.hevy-export { border:1px solid var(--border); border-radius:14px; padding:14px; }
+.hevy-export .hevy-field { display:flex; flex-direction:column; gap:6px; }
+.hevy-export .hevy-field span, .hevy-export legend, .hevy-export summary { overflow-wrap:anywhere; }
+.hevy-export .hevy-field input { box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:var(--input); color:var(--fg); font:inherit; }
+.hevy-export .hevy-check { display:flex; align-items:flex-start; gap:10px; }
+.hevy-export .hevy-check input { flex-shrink:0; width:24px; height:24px; accent-color:var(--mono-primary); }
+.hevy-export fieldset { min-width:0; border:1px solid var(--border); border-radius:12px; padding:12px; }
+.hevy-export summary { cursor:pointer; padding:10px 0; min-height:44px; box-sizing:border-box; }
+.hevy-export pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:400px; overflow:auto; font-size:12px; }

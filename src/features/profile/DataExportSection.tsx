@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import './data-export.css'
+import { HevyExportForm } from './HevyExportForm'
 import { accountExportRepository } from '../../data/repositories/account-export.repository'
 
 export function DataExportSection({ role, actorId }: { role: 'trainer' | 'client'; actorId: string }) {
@@ -16,6 +17,7 @@ export function DataExportForm({ role, actorId }: { role: 'trainer' | 'client'; 
   const [scope, setScope] = useState('all'), [clientId, setClientId] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [url, setUrl] = useState('')
   const [format, setFormat] = useState<'xlsx' | 'zip'>('xlsx')
+  const [hevyOpen, setHevyOpen] = useState(false)
   const resource = useRef(''), generation = useRef(0)
   function clear() {
     if (resource.current) URL.revokeObjectURL(resource.current)
@@ -53,6 +55,8 @@ export function DataExportForm({ role, actorId }: { role: 'trainer' | 'client'; 
       </>}
     </>}
     <button className="primary" type="button" disabled={busy || (scope === 'client' && !clientId)} onClick={() => { void prepare('xlsx') }}>{busy && format === 'xlsx' ? 'Готовим Excel…' : 'Скачать Excel'}</button>
+    <button className="secondary" type="button" onClick={() => setHevyOpen(value => !value)} aria-expanded={hevyOpen}>{hevyOpen ? 'Закрыть настройки Hevy' : 'CSV для Hevy'}</button>
+    {hevyOpen && <HevyExportForm key={actorId} role={role} clients={clients.data ?? []} clientsPending={clients.isPending} clientsFailed={Boolean(clients.error)} />}
     <p>Фотографии не встроены в Excel. Их можно сохранить полным архивом ниже.</p>
     <details className="data-export-more"><summary>Фотографии и другие форматы</summary><div className="stack">
       <p>Полный архив с фотографиями, Excel, CSV и исходными данными JSON. Пригодится для отдельного сохранения изображений и переноса данных.</p>
