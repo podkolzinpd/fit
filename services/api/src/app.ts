@@ -1,4 +1,5 @@
 import { AccountDataExportDeniedError, type AccountDataExporter } from './account-data-export.js'
+import { buildAccountWorkbook } from './account-export-archive.js'
 import { readProfileWriteContext, registerCorporateProfileRoutes, type CorporateProfilesStore } from './corporate-profile.js'
 import { registerCorporateDutyRoutes, type CorporateDutiesService } from './corporate-duties.js'
 import { registerCorporatePersonalRoutes, type CorporatePersonalService } from './corporate-personal.js'
@@ -1646,7 +1647,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     if (!session) return reply.code(401).send({ error: 'unauthorized' })
     const query = request.query as { clientId?: unknown; format?: unknown }
     if (Object.keys(query).some(key => key !== 'clientId' && key !== 'format')
-      || (query.format !== undefined && query.format !== 'json' && query.format !== 'zip')
+      || (query.format !== undefined && query.format !== 'json' && query.format !== 'zip' && query.format !== 'xlsx')
       || (query.clientId !== undefined && (typeof query.clientId !== 'string' || !uuidPattern.test(query.clientId)))) {
       return reply.code(400).send({ error: 'invalid_request' })
     }
@@ -1657,6 +1658,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       return sendPilotCommand(reply,
         () => exporter.archive!(session, query.clientId as string | undefined),
         result => reply.type('application/zip').header('content-disposition', 'attachment; filename="fit-data.zip"').send(result))
+    }
+    if (query.format === 'xlsx') {
+      return sendPilotCommand(reply,
+        async () => buildAccountWorkbook(await options.accountDataExporter!.snapshot(session, query.clientId as string | undefined)),
+        result => reply.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').header('content-disposition', 'attachment; filename="fit-data.xlsx"').send(result))
     }
     return sendPilotCommand(reply,
       () => options.accountDataExporter!.snapshot(session, query.clientId as string | undefined),

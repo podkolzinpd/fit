@@ -134,6 +134,35 @@ export function exportWorkbook(sheets: readonly { name: string; rows: readonly E
   return zipFiles(files)
 }
 
+// A direct workbook is an additional presentation of the same authorized
+// snapshot. It does not read media or change the complete archive format.
+export function buildAccountWorkbook(snapshot: AccountDataSnapshot): Buffer {
+  for (const [name, count] of Object.entries(snapshot.counts)) {
+    if (snapshot.datasets[name]?.length !== count) throw new Error('Workbook counts mismatch')
+  }
+  const sheets: Array<{ name: string; rows: ExportRecord[] }> = [{ name: 'О файле', rows: [
+    { parameter: 'Срез данных', value: snapshot.exportedAt },
+    { parameter: 'Часовой пояс', value: snapshot.timezone },
+    { parameter: 'Содержание', value: 'Весь доступный период. История тренировок — на следующих листах; далее исходные данные, включая цели и подцели. Большие наборы продолжаются на следующих листах без обрезания.' },
+    { parameter: 'Значения', value: 'План и факт раздельно. Пустое значение не означает ноль. Вес — кг, время duration_sec — секунды, duration_min — минуты, distance_km — километры; суммы cents — копейки.' },
+    { parameter: 'Точность', value: 'Числа длиннее 15 цифр сохранены текстом. Длинные тексты продолжены в колонках __part2, __part3: соединяйте без разделителя.' },
+    { parameter: 'Фотографии', value: 'Исходные изображения в этот Excel не встроены. Для сохранения фотографий отдельно скачайте полный архив с фотографиями в Fit.' },
+    { parameter: 'Приватность', value: snapshot.role === 'trainer' ? 'Приватные данные тренера, включая его заметки и финансы. Не пересылайте общий файл клиентам.' : 'Только данные, доступные вашей учётной записи.' },
+    ...snapshot.limitations.map(value => ({ parameter: 'Ограничение', value })),
+  ] }]
+  const addParts = (name: string, rows: ExportRecord[]) => {
+    for (let offset = 0; offset < Math.max(rows.length, 1); offset += ROWS_PER_PART) {
+      sheets.push({ name: `${name}_${1 + offset / ROWS_PER_PART}`, rows: rows.slice(offset, offset + ROWS_PER_PART) })
+    }
+  }
+  addParts('workout_history', workoutHistoryRows(snapshot))
+  for (const [name, rows] of Object.entries(snapshot.datasets)) {
+    if (snapshot.counts[name] !== rows.length) throw new Error('Workbook counts mismatch')
+    addParts(name, rows)
+  }
+  return exportWorkbook(sheets)
+}
+
 export async function buildAccountArchive(snapshot: AccountDataSnapshot, media?: Pick<MediaObjectStorage, 'read'>): Promise<Buffer> {
   const files: ExportFile[] = [{ name: 'data.json', bytes: Buffer.from(JSON.stringify(snapshot)) }]
   const sheets: Array<{ name: string; rows: ExportRecord[] }> = []
