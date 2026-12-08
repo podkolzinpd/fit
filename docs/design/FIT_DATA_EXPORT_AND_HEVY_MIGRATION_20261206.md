@@ -748,3 +748,55 @@ Lime cases PASS;8 финальных viewport/header PNG обеих ролей/�
 ответ пока не получен. Не объявлять импорт совместимым или2148 опубликованным.
 Excel2149 независим; его исправленный ce8fa9d1 локально сохранён, push ждёт
 завершения последней уже запущенной старой проверки dd7 без отмены.
+
+
+### Итерация14 — 09.12.2026 — Codex / OpenAI: Excel принят, direct CSV подготовлен к новому CI
+
+Владелец ответил «Ещё не проверил»: это факт отсутствия ручного EXP506,
+не разрешение объявить импорт успешным. CSV2148 остаётся draft; готовим
+полный CI, публикацию переноса не заявляем. Excel выпускается независимо.
+
+Excel2149 sourcece8: fullCI48154891139 attempt1 SUCCESS35/35. Android48154891118
+attempt1 упал до сборки на prepare-official-ci-tools/Gradle HTTP429 Maven;
+скрипт/версии/checksums/native/workflow равны main. После анализа завершённой
+попытки и37минут выполнен ровно1 failed-only repeat, attempt2 SUCCESS.
+История dd7 CI сохранена:32SUCCESS/3FAILURE; кроме исправленных двух причин
+наблюдались4flaky неизменённых WebKit сценария (route already handled,
+2internal navigation errors, completion heading), причинная связь не доказана.
+Старые запуски не отменялись, закончились до sourcepush; blind rerun нет.
+
+Штатный match-head squash2149: actualc733bae7c316020f3523e64fbf213710ca0ceb3c,
+tree равен ce8. MainCI48163617442 attempt1 SUCCESS34+1штатный PR-only skip,
+Android48163617483 SUCCESS (auth-smoke требует dispatch AND main, на push
+штатно skipped). Официальные VM/API/web48172052132 и signedOTA48173331218
+SUCCESS exactc733. Собственные26public+26exactsignedZIP Chromium/WebKit PASS,
+0retry/skip, только isolatedsyntheticPG/API, без production business writes.
+Независимо проверены40реальныхXLSX (CRC/каждыйXML/20.25кг×10/побайтные повторы)
+и20полныхZIP (весьmanifest SHA256/size/counts, вложенныйXLSX).64PNG обоих
+каналов просмотрены, отдельно4Lime signedZIP viewportPNG обеихролей/движков.
+Длинный panel capture может обрезать внеэкранное; видимые viewport сохранены,
+реальные click/hit-test/повторdownload проходят. Никаких assertions/gates не
+ослабляли. После UI —248/248publicfiles SHA256/size/HTTPmetadata, entryroutes,
+обаAPI exactrelease/health/ready/auth401/no-store ZIP/clients/XLSX/JSON,
+RSA/source/ZIP/ABI и sameversionfinalreadback PASS. NativeAPK1.1.5/code10,
+ABIed8f6068086874b2919f5f793374d852cc5f7354293a789a56d2f8919dd21e38 прежние;
+OTAsequence1796767929588,ZIP18021850bytes,
+SHA256be48edcc69fe2c47b19b6fbec8dce553f5c1e7093733cc146f472757b1cec06b.
+Физический телефон/реальныйOAuth/deviceOTA не проверены.
+Квитанции:outputs/fit-data-export-20261206/single-file-published-acceptance.json,
+single-file-published-workbooks.json/single-file-published-archive-proof.json,
+visual-review-c733bae7c316020f3523e64fbf213710ca0ceb3c.json. PR2149 body
+обновлён; повторного sourcepush/runtime release ради квитанции нет.
+
+После завершения worker11637 своя рабочая копия переключена на сохранённый
+Hevy e787b5b7 (38localcases/fullcheck из итерации13). Fresh origin/main=c733,
+remote2148=77f1a413. Необходимый обычный merge origin/main дал4 конфликта
+повторно squash-слитых добавлений: canonical/e2e/DataExportSection/CSS.
+Доказано gitdiffce8..c733 пусто и ce8 является предком HevyHEAD; до добавления
+этой записи resolved tree побайтно равен сохранённому e787. Все код/контракты
+обеих сторон и append-only история сохранены; не reset/rebase/force.
+Инструкции main не изменились. Runtime/core/CLI/offline tool,API,package/lock,
+Android/ABI не менялись при этом merge; ранее проверенные локальные файлы
+сохранены. Новый Git head обязательно получает новый полный source CI;
+исторический green77 не заменяет его. EXP506 остаётся открыт, цели/подцели
+и механика не менялись, код/готовые выгрузки2149 сохраняются.
