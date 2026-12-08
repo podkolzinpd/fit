@@ -10,7 +10,14 @@ describe('account export transport',()=>{
  it('binds only the existing session and selected client, not an actor supplied by UI',async()=>{
   request.mockResolvedValue(new Response(new Uint8Array([80,75,3,4,0]),{headers:{'content-type':'application/zip'}}))
   const blob=await accountExportRepository.download('card')
-  expect(blob.size).toBe(5);expect(request).toHaveBeenCalledExactlyOnceWith('https://synthetic.test/api','synthetic','card')
+  expect(blob.size).toBe(5);expect(request).toHaveBeenCalledExactlyOnceWith('https://synthetic.test/api','synthetic','card','zip')
+ })
+ it('downloads one Excel workbook using the same session and selected card',async()=>{
+  request.mockResolvedValue(new Response(new Uint8Array([80,75,3,4,0]),{headers:{'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}}))
+  expect((await accountExportRepository.download('card','xlsx')).size).toBe(5)
+  expect(request).toHaveBeenCalledExactlyOnceWith('https://synthetic.test/api','synthetic','card','xlsx')
+  request.mockResolvedValue(new Response('html',{headers:{'content-type':'application/zip'}}))
+  await expect(accountExportRepository.download('card','xlsx')).rejects.toThrow('не вернул файл Excel')
  })
  it('validates archived and disconnected-history options without widening the session',async()=>{
   const clients=[{id:'10000000-0000-4000-8000-000000000001',name:'Синтетическая история',archived:true,historical:true}]
