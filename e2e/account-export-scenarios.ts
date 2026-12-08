@@ -128,9 +128,10 @@ export function accountExportScenarios(options: ExportPresentation = {}) {
 
 // A real one-click file download has distinct browser/Safari gesture behavior;
 // preserve the original complete ZIP scenarios above rather than replacing them.
-export function singleFileExportScenarios() {
-  for (const role of ['client', 'trainer'] as const) test(`${role} downloads one Excel file directly and retains the complete archive option`, async ({ page }, info) => {
-    await openExportSession(page, role, { lime: true })
+export function singleFileExportScenarios(options: ExportPresentation = {}) {
+  const label = options.lime ? 'Lime ' : ''
+  for (const role of ['client', 'trainer'] as const) test(`${label}${role} downloads one Excel file directly and retains the complete archive option`, async ({ page }, info) => {
+    await openExportSession(page, role, options)
     expect((await nativeRequest(page, '/v1/workouts/completed', { method: 'POST', body: {
       clientId: '11111111-1111-4111-8111-111111111111', workoutDate: '2026-12-01',
       notes: 'Synthetic single workbook history', trainingFormat: 'with_trainer', actualDurationSec: 120,
@@ -143,7 +144,7 @@ export function singleFileExportScenarios() {
     const sourceResponse = await nativeRequest(page, '/v1/data-export')
     expect(sourceResponse.status).toBe(200)
     const source = await sourceResponse.json() as { counts: Record<string, number> }
-    await openExportPanel(page, role, { lime: true }, false)
+    await openExportPanel(page, role, options, false)
     await expect(page.getByText('Фотографии и другие форматы', { exact: true }).locator('..')).not.toHaveAttribute('open', '')
     const pendingResponse = page.waitForResponse(response => new URL(response.url()).pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export' && new URL(response.url()).searchParams.get('format') === 'xlsx')
     const pendingDownload = page.waitForEvent('download')
@@ -178,15 +179,21 @@ export function singleFileExportScenarios() {
     await fallback.scrollIntoViewIfNeeded()
     await expect(fallback).toBeInViewport()
     expect(await fallback.evaluate(element => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) })).toBe(true)
+    const repeatedDownload = page.waitForEvent('download')
+    await fallback.click()
+    const repeatedPath = info.outputPath('fit-data-repeated.xlsx')
+    await (await repeatedDownload).saveAs(repeatedPath)
+    expect(createHash('sha256').update(await readFile(repeatedPath)).digest('hex')).toBe(createHash('sha256').update(bytes).digest('hex'))
+    await page.screenshot({ path: info.outputPath(`single-file-${role}-viewport.png`) })
     await page.locator('.data-export-section').screenshot({ path: info.outputPath(`single-file-${role}.png`) })
     await page.getByText('Фотографии и другие форматы', { exact: true }).click()
     await expect(page.getByRole('button', { name: 'Подготовить архив', exact: true })).toBeVisible()
   })
-  test('trainer downloads one selected card in Excel without exporting another card', async ({ page }, info) => {
-    await openExportSession(page, 'trainer', { lime: true })
-    const options = await (await nativeRequest(page, '/v1/data-export/clients')).json() as { clients: { id: string }[] }
-    const selected = options.clients[0]; if (!selected) throw new Error('Synthetic export client missing')
-    await openExportPanel(page, 'trainer', { lime: true }, false)
+  test(`${label}trainer downloads one selected card in Excel without exporting another card`, async ({ page }, info) => {
+    await openExportSession(page, 'trainer', options)
+    const clientOptions = await (await nativeRequest(page, '/v1/data-export/clients')).json() as { clients: { id: string }[] }
+    const selected = clientOptions.clients[0]; if (!selected) throw new Error('Synthetic export client missing')
+    await openExportPanel(page, 'trainer', options, false)
     await page.getByRole('combobox', { name: 'Что выгрузить', exact: true }).selectOption('client')
     await page.getByRole('combobox', { name: 'Клиент', exact: true }).selectOption(selected.id)
     const pendingResponse = page.waitForResponse(response => new URL(response.url()).pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export' && new URL(response.url()).searchParams.get('format') === 'xlsx')
