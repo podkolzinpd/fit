@@ -800,3 +800,86 @@ Android/ABI не менялись при этом merge; ранее провер
 сохранены. Новый Git head обязательно получает новый полный source CI;
 исторический green77 не заменяет его. EXP506 остаётся открыт, цели/подцели
 и механика не менялись, код/готовые выгрузки2149 сохраняются.
+
+
+### Итерация15 — 09.12.2026 — Codex / OpenAI: direct CSV source green, ручной EXP506 открыт
+
+Готовый17f2473bca860b848682ddbf42b0175f970ec11b отправлен обычнымpush в
+существующийdraft2148 после завершения всех37прежнихchecks77; ни один запуск
+не отменён. GitHub body/head прочитаны обратно, runtime/core/CLI/HTML/API/
+native/toolpins при necessarymainmerge не менялись (итерация14).
+
+CI48176242448 attempt1:29SUCCESS/6FAILURE.5конкретныхjobs147867140812/
+147867140916/147867141006/147867141173/147867141241 остановились до браузерных
+тестов на получении image mcr.microsoft.com: i/o timeout/contextdeadline/
+connectionreset; aggregate такжеFAIL. Полные5joblogs и metadata сохранены.
+Android48176242690 attempt1/job147866897918 — HTTP429 Maven приprepareGradle,
+до сборки приложения. Скрипт/checksums/native/workflows равны main. После
+конкретного анализа, завершения всехсвоихjobs и проверки exacthead выполнен
+ровно1failed-only repeat каждогоworkflow; успешныеjobs не повторялись,
+source/runtime/assertions/timeouts/retries/strictflaky/coverage не менялись.
+
+Attempt2 обоихworkflow SUCCESS:35/35fullCI, AndroidassembleSUCCESS и штатный
+auth-smoke SKIP (требуетсяdispatch ANDmain). Последний auth3/4 содержит
+522passed50.6m,0retry/flaky; долгий запуск дождались, не прерывали.
+GitHub readback37completedchecks:36SUCCESS+1normalSKIP,head17f2473b,PRdraft.
+Источникготов:19Node/28componentrepo/full13stage/38browser/12CSVindependent/
+PNG из итерации13 плюс новыйfullCI точногоhead. РеальнаясовместимостьHevy
+этим не объявляется. Владелец ответил «Ещё не проверил»: EXP506 остаётся
+открыт; не merge/publish CSV до фактического пилота. Excel2149 уже принят
+(итерация14), новыевыгрузки/цели/подцели/механики не трогались.
+
+Далее только результат владельца по неизменённому CSV2workouts/5sets/20.25/
+zero/45/60s. При подтверждении: freshGitHubqueue/main/head, необходимый
+ordinarymerge/newfullCI если mainизменился, штатныйmatchheadsquash/fullmainCI/
+официальныйVM/API/web/compatibleOTA/собственная52+52actualприёмка. Разрешение
+обычного выпуска уже есть, повторно не спрашивать. ТекущийPR остаётсяdraft;
+actualHevypublication/phone/OAuth/deviceOTA не заявлены. Новыйsourcepush или
+повторныйruntime release только ради этой локальнойквитанции не выполняются.
+Квитанции:outputs/fit-data-export-20261206/hevy-direct-ci-final.json,
+hevy-direct-android-final.json,pr2148-direct-green-readback.json,
+hevy-direct-auth-attempt2-final.log; вся историяattempt1 сохранена.
+
+
+### Итерация16 — 10.12.2026 — Codex / OpenAI: две отдельные кнопки Excel и CSV
+
+Прямое уточнение владельца: «нужно чтобы было 2 кнопки - excell и csv».
+В рамках EXP407/507–508 обе основные кнопки постоянно стоят рядом, одной
+ширины, в текущем Lime тренера и спортсмена: «Скачать Excel» / «Скачать CSV».
+CSV подпись больше не меняется на закрытие настроек; aria-expanded и прежнее
+открытие/закрытие проверки Hevy сохраняются. Под кнопками указано назначение
+CSV для Hevy. Excel по-прежнему автоматически сохраняет одну книгу; CSV
+использует прежний конвертер, подтверждения/карточку/единицы/время/лимиты.
+Полный дополнительный ZIP и все цели/подцели остаются; никаких изменений
+API/SQL/RLS/сессии/финансов/приглашений/native/зависимостей/CI/конвертации.
+Fresh origin/main=c733, remote2148=17f2473b, инструкции main не изменились.
+Локальная итерация15 не сброшена; она сохранена вместе с этой UI-доработкой.
+
+14componenttests PASS. Первый TSC обнаружил неверный exact option в RTL
+(не Playwright) и неуточнённые индексы массива нового geometryassertion;
+исправлены только типы теста, повторный TSC/changedlint PASS. Ничего из
+runtime/assertions/timeouts/coverage не ослабляли.
+
+38browsercases PASS2.3m0retry/skip:14прежнихZIP +12XLSX +12CSV, обе роли,
+прежний/Lime иChromium/WebKit. В8прямыхCSV случаях проверены одновременно
+ровно2основные кнопки, одна строка/без пересечения/в границахviewport/минимум48px,
+плюс прежние реальные файлы/хеши/неизменность истории. Независимый parser
+проверил12новыхCSV:12колонок/1факт20.25кг×10/точные10:00 или явные10:30;
+20реальныхXLSX независимо провереныCRC/всемиXML/точнымифактами/повтором.
+4новыхLimePNG обеихролей/движков просмотрены, геометрия кнопок соответствует.
+Доказательства:managedrun20261210-125729-aea5c9eb,
+outputs/fit-data-export-20261206/two-buttons-download-and-visual-proof.json,
+two-buttons-workbook-proof.json. Это локальныеsynthetic данные, не actual
+Hevyimport и не production UI. Следом — тот же полныйlocalcheck и новый
+полныйsourceCI изменённогоhead; прежнийgreen17 остаётся историческим.
+EXP506 по последнему факту владельца открыт; изменение внешнего вида
+не отменяет ручной пилот и не является его успешной приёмкой.
+
+
+Полный тот же13-stage localcheck такжеPASS (20261210-130143-b9716de6):
+359frontendfiles/3233tests, coverage81.89/77.00/80.39/87.01;139APIfiles/
+1607tests,15externalfiles/424tests штатноskipped без внешнейDB/S3.
+Lint/TSC/политики/hosting/build/startup PASS; maxWorkers2 только локально.
+Workflowdocs/diffcheck PASS. API/core/CLI/offlineHTML/native/CI/package/lock
+побайтно прежние17; новыйmeaningfulUIcommit получит собственныйfullCI.
+Предыдущие37checks17 завершены, sourcepush никого не отменит.

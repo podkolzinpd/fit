@@ -24,6 +24,13 @@ describe('self-service data export',()=>{
  it('defaults to one Excel file and starts its download without exposing archive folders',async()=>{
   setup('client',false)
   expect(screen.getByText('Фотографии и другие форматы').closest('details')).not.toHaveAttribute('open')
+  const csv = screen.getByRole('button',{name:'Скачать CSV'})
+  expect(csv).toHaveAttribute('aria-expanded','false')
+  await userEvent.click(csv)
+  expect(screen.getByRole('region',{name:'CSV для Hevy'})).toBeInTheDocument()
+  expect(download).not.toHaveBeenCalled()
+  await userEvent.click(csv)
+  expect(screen.queryByRole('region',{name:'CSV для Hevy'})).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button',{name:'Скачать Excel'}))
   expect(await screen.findByRole('link',{name:'Скачать Excel ещё раз'})).toHaveAttribute('download','fit-data.xlsx')
   expect(download).toHaveBeenCalledExactlyOnceWith(undefined,'xlsx')

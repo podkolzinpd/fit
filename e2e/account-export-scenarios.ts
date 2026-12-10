@@ -224,7 +224,22 @@ export function directHevyExportScenarios(options: ExportPresentation = {}) {
     expect(created.status).toBe(201)
     const source = await (await nativeRequest(page, '/v1/data-export')).json() as { counts: Record<string, number> }
     await openExportPanel(page, role, options, false)
-    await page.getByRole('button', { name: 'CSV для Hevy', exact: true }).click()
+    const formats = page.getByRole('group', { name: 'Формат выгрузки', exact: true })
+    const excel = formats.getByRole('button', { name: 'Скачать Excel', exact: true })
+    const csvButton = formats.getByRole('button', { name: 'Скачать CSV', exact: true })
+    await formats.scrollIntoViewIfNeeded()
+    await expect(formats.getByRole('button')).toHaveCount(2)
+    await expect(excel).toBeInViewport(); await expect(csvButton).toBeInViewport()
+    const boxes = await formats.getByRole('button').evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect()
+      return { x: box.x, y: box.y, right: box.right, height: box.height, viewport: innerWidth }
+    }))
+    if (!boxes[0] || !boxes[1]) throw new Error('Both export formats must have a button')
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(1)
+    expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].x)
+    for (const box of boxes) { expect(box.height).toBeGreaterThanOrEqual(48); expect(box.right).toBeLessThanOrEqual(box.viewport) }
+    await page.screenshot({ path: info.outputPath(`export-two-buttons-${role}.png`) })
+    await csvButton.click()
     const form = page.getByRole('region', { name: 'CSV для Hevy', exact: true })
     if (role === 'trainer') await form.getByRole('combobox', { name: 'Клиент для Hevy', exact: true }).selectOption('11111111-1111-4111-8111-111111111111')
     const requests: string[] = []
@@ -287,7 +302,7 @@ export function hevyMissingTimeScenario(options: ExportPresentation = {}) {
     const workout = source.datasets.workouts.find(row => row.title === 'Нет записанного времени')
     expect(workout).toBeDefined(); expect(workout!.start_time).toBeNull(); expect(workout!.started_at).toBeNull()
     await openExportPanel(page, 'client', options, false)
-    await page.getByRole('button', { name: 'CSV для Hevy', exact: true }).click()
+    await page.getByRole('button', { name: 'Скачать CSV', exact: true }).click()
     const form = page.getByRole('region', { name: 'CSV для Hevy', exact: true })
     await form.getByRole('button', { name: 'Подготовить CSV для Hevy', exact: true }).click()
     const confirm = form.getByRole('checkbox', { name: /^Проверил названия и килограммы/ })

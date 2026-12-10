@@ -54,8 +54,11 @@ export function DataExportForm({ role, actorId }: { role: 'trainer' | 'client'; 
         {clients.error && <div role="alert"><p>Не удалось загрузить список. Все свои данные можно выгрузить общим файлом.</p><button className="secondary" type="button" onClick={() => { void clients.refetch() }}>Повторить загрузку списка</button></div>}
       </>}
     </>}
-    <button className="primary" type="button" disabled={busy || (scope === 'client' && !clientId)} onClick={() => { void prepare('xlsx') }}>{busy && format === 'xlsx' ? 'Готовим Excel…' : 'Скачать Excel'}</button>
-    <button className="secondary" type="button" onClick={() => setHevyOpen(value => !value)} aria-expanded={hevyOpen}>{hevyOpen ? 'Закрыть настройки Hevy' : 'CSV для Hevy'}</button>
+    <div className="data-export-actions" role="group" aria-label="Формат выгрузки">
+      <button className="primary" type="button" disabled={busy || (scope === 'client' && !clientId)} onClick={() => { void prepare('xlsx') }}>{busy && format === 'xlsx' ? 'Готовим Excel…' : 'Скачать Excel'}</button>
+      <button className="primary" type="button" onClick={() => setHevyOpen(value => !value)} aria-expanded={hevyOpen}>Скачать CSV</button>
+    </div>
+    <p>CSV — для переноса тренировок в Hevy. Перед скачиванием можно проверить параметры переноса.</p>
     {hevyOpen && <HevyExportForm key={actorId} role={role} clients={clients.data ?? []} clientsPending={clients.isPending} clientsFailed={Boolean(clients.error)} />}
     <p>Фотографии не встроены в Excel. Их можно сохранить полным архивом ниже.</p>
     <details className="data-export-more"><summary>Фотографии и другие форматы</summary><div className="stack">
