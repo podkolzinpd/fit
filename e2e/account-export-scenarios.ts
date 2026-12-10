@@ -206,3 +206,125 @@ export function singleFileExportScenarios(options: ExportPresentation = {}) {
     await download.saveAs(info.outputPath('fit-data-selected.xlsx'))
   })
 }
+
+export function directHevyExportScenarios(options: ExportPresentation = {}) {
+  const label = options.lime ? 'Lime ' : ''
+  for (const role of ['client', 'trainer'] as const) test(`${label}${role} downloads a ready Hevy CSV without a ZIP or JSON file step`, async ({ page }, info) => {
+    await openExportSession(page, role, options)
+    const created = await nativeRequest(page, '/v1/workouts/completed', { method: 'POST', body: {
+      clientId: '11111111-1111-4111-8111-111111111111', workoutDate: '2026-12-01',
+      title: 'Синтетический перенос', startTime: '10:00', endTime: '10:02', actualDurationSec: 120,
+      notes: 'CSV без распаковки, проверка «заметки»', trainingFormat: 'with_trainer',
+      exercises: [{ position: 0, source: 'system', ref: 'squat', name: 'Синтетический присед',
+        customExerciseId: null, muscleGroup: 'legs', inputKind: 'strength',
+        blockId: '60000000-0000-4000-8000-000000000001', blockType: 'single', blockPreset: 'set', blockRounds: 1,
+        restBetweenExercisesSec: 0, restBetweenRoundsSec: 0, restBetweenSetsSec: 60, trainerComment: null,
+        sets: [{ position: 0, weightKg: 20.25, reps: 10 }] }],
+    } })
+    expect(created.status).toBe(201)
+    const source = await (await nativeRequest(page, '/v1/data-export')).json() as { counts: Record<string, number> }
+    await openExportPanel(page, role, options, false)
+    const formats = page.getByRole('group', { name: 'Формат выгрузки', exact: true })
+    const excel = formats.getByRole('button', { name: 'Скачать Excel', exact: true })
+    const csvButton = formats.getByRole('button', { name: 'Скачать CSV', exact: true })
+    await formats.scrollIntoViewIfNeeded()
+    await expect(formats.getByRole('button')).toHaveCount(2)
+    await expect(excel).toBeInViewport(); await expect(csvButton).toBeInViewport()
+    const boxes = await formats.getByRole('button').evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect()
+      return { x: box.x, y: box.y, right: box.right, height: box.height, viewport: innerWidth }
+    }))
+    if (!boxes[0] || !boxes[1]) throw new Error('Both export formats must have a button')
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(1)
+    expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].x)
+    for (const box of boxes) { expect(box.height).toBeGreaterThanOrEqual(48); expect(box.right).toBeLessThanOrEqual(box.viewport) }
+    await page.screenshot({ path: info.outputPath(`export-two-buttons-${role}.png`) })
+    await csvButton.click()
+    const form = page.getByRole('region', { name: 'CSV для Hevy', exact: true })
+    if (role === 'trainer') await form.getByRole('combobox', { name: 'Клиент для Hevy', exact: true }).selectOption('11111111-1111-4111-8111-111111111111')
+    const requests: string[] = []
+    page.on('request', request => { const url = new URL(request.url()); if (url.pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export') requests.push(request.url()) })
+    const reading = page.waitForResponse(response => new URL(response.url()).pathname.replace(/^\/api(?=\/v1\/)/, '') === '/v1/data-export' && new URL(response.url()).searchParams.get('format') === 'json')
+    await form.getByRole('button', { name: 'Подготовить CSV для Hevy', exact: true }).click()
+    const response = await reading
+    expect(response.status()).toBe(200)
+    expect(new URL(response.url()).searchParams.get('clientId')).toBe(role === 'trainer' ? '11111111-1111-4111-8111-111111111111' : null)
+    const confirm = form.getByRole('checkbox', { name: /^Проверил названия и килограммы/ })
+    await expect(confirm).not.toBeChecked()
+    await expect(form.getByRole('checkbox', { name: /^После проверки отчёта разрешаю CSV/ })).not.toBeChecked()
+    await confirm.check()
+    const button = form.getByRole('button', { name: 'Скачать CSV для Hevy', exact: true })
+    if (options.lime) await expect(button).toHaveCSS('background-color', 'rgb(209, 253, 45)')
+    let downloads = 0; page.on('download', () => downloads++)
+    const pending = page.waitForEvent('download')
+    await button.click()
+    const download = await pending
+    expect(download.suggestedFilename()).toBe('fit-hevy.csv')
+    const file = info.outputPath('fit-hevy.csv'); await download.saveAs(file)
+    const bytes = await readFile(file), csv = bytes.toString('utf8')
+    expect(csv.startsWith('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n')).toBe(true)
+    expect(csv).toContain('Синтетический присед'); expect(csv).toContain(',20.25,10,')
+    expect(csv).toContain('CSV без распаковки, проверка «заметки»')
+    const report = JSON.parse((await form.locator('pre').textContent())!) as { ready: boolean; sourceFile: { sha256: string }; output: { sha256: string }; counts: { includedWorkouts: number; includedSets: number } }
+    expect(report.ready).toBe(true); expect(report.counts.includedWorkouts).toBe(1); expect(report.counts.includedSets).toBe(1)
+    expect(report.output.sha256).toBe(createHash('sha256').update(bytes).digest('hex'))
+    expect(report.sourceFile.sha256).toBe(createHash('sha256').update(await response.body()).digest('hex'))
+    expect(requests).toHaveLength(1); expect(new URL(requests[0]!).searchParams.get('format')).toBe('json'); expect(downloads).toBe(1)
+    const link = form.getByRole('link', { name: 'Скачать CSV ещё раз', exact: true })
+    await link.scrollIntoViewIfNeeded(); await expect(link).toBeInViewport()
+    expect(await link.evaluate(element => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) })).toBe(true)
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await page.screenshot({ path: info.outputPath(`hevy-direct-${role}-viewport.png`) })
+    // A tall element inside the scrolling shell contains unpainted/clipped
+    // offscreen regions in WebKit. Capture real visible states instead.
+    await form.getByText('Один CSV с завершёнными тренировками и подтверждёнными подходами. ZIP и папки для этого скачивать не нужно.', { exact: true }).scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await page.screenshot({ path: info.outputPath(`hevy-direct-${role}-header.png`) })
+    expect((await (await nativeRequest(page, '/v1/data-export')).json() as { counts: Record<string, number> }).counts).toEqual(source.counts)
+    await expect(page.getByRole('button', { name: 'Скачать Excel', exact: true })).toBeVisible()
+  })
+}
+
+export function hevyMissingTimeScenario(options: ExportPresentation = {}) {
+  test(`${options.lime ? 'Lime ' : ''}Hevy download blocks missing time until an explicit import-only choice`, async ({ page }, info) => {
+    await openExportSession(page, 'client', options)
+    expect((await nativeRequest(page, '/v1/workouts/completed', { method: 'POST', body: {
+      clientId: '11111111-1111-4111-8111-111111111111', workoutDate: '2026-12-01',
+      title: 'Нет записанного времени', actualDurationSec: 120, trainingFormat: 'with_trainer', notes: 'Время не угадывать',
+      exercises: [{ position: 0, source: 'system', ref: 'squat', name: 'Синтетический присед',
+        customExerciseId: null, muscleGroup: 'legs', inputKind: 'strength',
+        blockId: '60000000-0000-4000-8000-000000000001', blockType: 'single', blockPreset: 'set', blockRounds: 1,
+        restBetweenExercisesSec: 0, restBetweenRoundsSec: 0, restBetweenSetsSec: 60, trainerComment: null,
+        sets: [{ position: 0, weightKg: 20.25, reps: 10 }] }],
+    } })).status).toBe(201)
+    type Snapshot = { counts: Record<string, number>; datasets: { workouts: { id: string; title: string; start_time: string | null; started_at: string | null }[] } }
+    const source = await (await nativeRequest(page, '/v1/data-export')).json() as Snapshot
+    const workout = source.datasets.workouts.find(row => row.title === 'Нет записанного времени')
+    expect(workout).toBeDefined(); expect(workout!.start_time).toBeNull(); expect(workout!.started_at).toBeNull()
+    await openExportPanel(page, 'client', options, false)
+    await page.getByRole('button', { name: 'Скачать CSV', exact: true }).click()
+    const form = page.getByRole('region', { name: 'CSV для Hevy', exact: true })
+    await form.getByRole('button', { name: 'Подготовить CSV для Hevy', exact: true }).click()
+    const confirm = form.getByRole('checkbox', { name: /^Проверил названия и килограммы/ })
+    await confirm.check()
+    let downloads = 0; page.on('download', () => downloads++)
+    await form.getByRole('button', { name: 'Скачать CSV для Hevy', exact: true }).click()
+    await expect(form.locator('pre')).toContainText('missing_or_invalid_workout_date_time_duration')
+    await expect(form.getByRole('link', { name: 'Скачать CSV ещё раз', exact: true })).toHaveCount(0)
+    expect(downloads).toBe(0)
+    await form.getByText('Даты, время и единицы', { exact: true }).click()
+    await form.getByRole('textbox', { name: 'Время только для записей без времени', exact: true }).fill('10:30:00')
+    await expect(confirm).not.toBeChecked(); await confirm.check()
+    const pending = page.waitForEvent('download')
+    await form.getByRole('button', { name: 'Скачать CSV для Hevy', exact: true }).click()
+    const download = await pending; expect(download.suggestedFilename()).toBe('fit-hevy.csv')
+    const file = info.outputPath('fit-hevy-explicit-time.csv'); await download.saveAs(file)
+    expect((await readFile(file, 'utf8'))).toContain('2026-12-01 10:30:00')
+    await expect(form.locator('pre')).toContainText('explicit_batch_import_time_for_missing')
+    expect(downloads).toBe(1)
+    const after = await (await nativeRequest(page, '/v1/data-export')).json() as Snapshot
+    expect(after.counts).toEqual(source.counts); expect(after.datasets.workouts.find(row => row.id === workout!.id)).toEqual(workout)
+    await form.getByRole('link', { name: 'Скачать CSV ещё раз', exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('hevy-explicit-time-viewport.png') })
+  })
+}
